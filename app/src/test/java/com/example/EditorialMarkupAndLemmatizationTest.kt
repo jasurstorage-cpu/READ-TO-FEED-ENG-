@@ -107,10 +107,10 @@ class EditorialMarkupAndLemmatizationTest {
         assertTrue(ruPrompt.contains("entryType"))
         assertTrue(ruPrompt.contains("grammar"))
         assertTrue(ruPrompt.contains("STRICT GROUNDING RULE"))
-        assertTrue(ruPrompt.contains("사용하여"))
-        assertTrue(ruPrompt.contains("컴퓨터나"))
-        assertTrue(ruPrompt.contains("사용하다"))
-        assertTrue(ruPrompt.contains("-아/여"))
-        assertTrue(ruPrompt.contains("-(이)나"))
+        assertTrue(ruPrompt.contains("influencing"))
+        assertTrue(ruPrompt.contains("influence"))
+        assertTrue(ruPrompt.contains("well-known"))
+        assertTrue(ruPrompt.contains("don't"))
+        assertTrue(ruPrompt.contains("hanja"))
     }
 }

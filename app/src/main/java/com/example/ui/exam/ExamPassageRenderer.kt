@@ -825,15 +825,22 @@ private fun splitByInsertMarkers(
     markers: List<String>
 ): List<InsertSegment> {
     if (text.isEmpty() || markers.isEmpty()) return listOf(InsertSegment(text, null))
+    val effectiveMarkers = if (markers == DEFAULT_INSERT_MARKERS &&
+        markers.none { m -> markerPatternsFor(m).any { text.contains(it) } } &&
+        LEGACY_INSERT_MARKERS.any { text.contains(it) }
+    ) {
+        LEGACY_INSERT_MARKERS
+    } else {
+        markers
+    }
     val result = mutableListOf<InsertSegment>()
     var cursor = 0
     while (cursor < text.length) {
         var bestStart = -1
         var bestEnd = -1
         var bestMarkerIdx = -1
-        markers.forEachIndexed { idx, marker ->
-            val patterns = listOf("( $marker )", "($marker)", marker)
-            for (pat in patterns) {
+        effectiveMarkers.forEachIndexed { idx, marker ->
+            for (pat in markerPatternsFor(marker)) {
                 val found = text.indexOf(pat, startIndex = cursor)
                 if (found >= 0 && (bestStart == -1 || found < bestStart)) {
                     bestStart = found
@@ -850,10 +857,19 @@ private fun splitByInsertMarkers(
         if (bestStart > cursor) {
             result.add(InsertSegment(text.substring(cursor, bestStart), null))
         }
-        result.add(InsertSegment(markers[bestMarkerIdx], bestMarkerIdx))
+        result.add(InsertSegment(effectiveMarkers[bestMarkerIdx], bestMarkerIdx))
         cursor = bestEnd
     }
     return result
+}
+
+private fun markerPatternsFor(marker: String): List<String> {
+    val isAsciiSingle = marker.length == 1 && marker[0].isLetterOrDigit() && marker[0].code < 128
+    return if (isAsciiSingle) {
+        listOf("[ $marker ]", "[$marker]", "( $marker )", "($marker)")
+    } else {
+        listOf("[ $marker ]", "[$marker]", "( $marker )", "($marker)", marker)
+    }
 }
 
 private fun buildRichPassageText(
@@ -907,4 +923,5 @@ private fun buildRichPassageText(
     }
 }
 
-private val DEFAULT_INSERT_MARKERS = listOf("㉠", "㉡", "㉢", "㉣")
+private val DEFAULT_INSERT_MARKERS = listOf("1", "2", "3", "4")
+private val LEGACY_INSERT_MARKERS = listOf("㉠", "㉡", "㉢", "㉣")

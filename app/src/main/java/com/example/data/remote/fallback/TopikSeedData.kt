@@ -20,17 +20,19 @@ object TopikSeedData {
 
     fun createFallbackReadingWithQuestions(
         topic: String,
-        level: TopikLevel
+        level: TopikLevel,
+        language: AppLanguage = AppLanguage.ENGLISH
     ): Pair<ReadingWithQuestions, List<Vocabulary>> {
         val readingId = "reading-seed-${UUID.randomUUID()}"
         val now = System.currentTimeMillis()
+        val isRussian = language == AppLanguage.RUSSIAN
 
         val passage = """
             Most of us spend hours each day staring at phones and laptops. Instant messages and smart apps make everyday life convenient, yet they also create a quiet form of mental fatigue. Because our brains constantly react to alerts and fresh headlines, deep rest becomes harder to find.
 
-            To push back against this overload, many people try a "digital detox." This simply means stepping away from screens for short, planned periods to give your mind room to breathe. [ ㉠ ] In one university study, participants who cut their daily phone use in half for a single week reported noticeably lower stress and deeper sleep. [ ㉡ ]
+            To push back against this overload, many people try a "digital detox." This simply means stepping away from screens for short, planned periods to give your mind room to breathe. [ 1 ] In one university study, participants who cut their daily phone use in half for a single week reported noticeably lower stress and deeper sleep. [ 2 ]
 
-            Still, throwing away every device overnight rarely works. [ ㉢ ] People who quit all technology abruptly often feel anxious or disconnected from friends. Psychologists usually suggest starting with small, realistic rules [ ㉮ ] trying to achieve perfection on day one. Simple habits like leaving your phone outside the bedroom or enjoying screen-free meals are far more <u>sustainable</u>. Ultimately, a healthy digital reset is not about rejecting technology—it is about [ ㉯ ] over your own attention. [ ㉣ ]
+            Still, throwing away every device overnight rarely works. [ 3 ] People who quit all technology abruptly often feel anxious or disconnected from friends. Psychologists usually suggest starting with small, realistic rules [ A ] trying to achieve perfection on day one. Simple habits like leaving your phone outside the bedroom or enjoying screen-free meals are far more <u>sustainable</u>. Ultimately, a healthy digital reset is not about rejecting technology—it is about [ B ] over your own attention. [ 4 ]
         """.trimIndent()
 
         val reading = Reading(
@@ -55,7 +57,11 @@ object TopikSeedData {
                     "University students sleep better when they use messaging apps late at night."
                 ),
                 correctAnswer = 1,
-                explanation = "The author argues that realistic, everyday rules around screen time are much more effective than quitting devices completely.",
+                explanation = if (isRussian) {
+                    "Автор подчёркивает, что небольшие реалистичные правила для экранного времени работают гораздо лучше, чем полный отказ от гаджетов."
+                } else {
+                    "The author argues that realistic, everyday rules around screen time are much more effective than quitting devices completely."
+                },
                 evidence = "Psychologists usually suggest starting with small, realistic rules..."
             ),
             Question(
@@ -70,7 +76,11 @@ object TopikSeedData {
                     "Constant alerts help the brain recover from long workdays."
                 ),
                 correctAnswer = 0,
-                explanation = "The second paragraph explicitly states that participants who halved phone use for a week experienced lower stress and deeper sleep.",
+                explanation = if (isRussian) {
+                    "Во втором абзаце прямо сказано, что участники, сократившие использование телефона вдвое на неделю, отметили меньше стресса и более глубокий сон."
+                } else {
+                    "The second paragraph explicitly states that participants who halved phone use for a week experienced lower stress and deeper sleep."
+                },
                 evidence = "participants who cut their daily phone use in half for a single week reported noticeably lower stress and deeper sleep."
             ),
             Question(
@@ -85,7 +95,11 @@ object TopikSeedData {
                     "(A) - (B) - (C) - (D)"
                 ),
                 correctAnswer = 0,
-                explanation = "Cause (B) leads to effect (D), which prompts people to seek solutions (A), illustrated by a practical approach (C).",
+                explanation = if (isRussian) {
+                    "Причина (B) приводит к следствию (D), это побуждает искать способы отдыха (A), а завершает цепочку практический пример (C)."
+                } else {
+                    "Cause (B) leads to effect (D), which prompts people to seek solutions (A), illustrated by a practical approach (C)."
+                },
                 evidence = "Smartphones keep us connected -> nonstop signals tire the brain -> seek rest -> set small limits."
             ),
             Question(
@@ -93,16 +107,20 @@ object TopikSeedData {
                 readingId = readingId,
                 type = TopikQuestionType.SENTENCE_INSERTION,
                 text = "Where is the best place to insert the following sentence?\n\"Putting your phone down an hour before bed can even help your body prepare naturally for rest.\"",
-                options = listOf("㉠", "㉡", "㉢", "㉣"),
+                options = listOf("1", "2", "3", "4"),
                 correctAnswer = 1,
-                explanation = "Position ㉡ immediately follows the research finding about deeper sleep, adding a concrete bedtime explanation.",
-                evidence = "...reported noticeably lower stress and deeper sleep. [ ㉡ ]"
+                explanation = if (isRussian) {
+                    "Позиция [ 2 ] следует сразу за упоминанием исследования о более глубоком сне и дополняет его конкретным советом перед сном."
+                } else {
+                    "Position [ 2 ] immediately follows the research finding about deeper sleep, adding a concrete bedtime explanation."
+                },
+                evidence = "...reported noticeably lower stress and deeper sleep. [ 2 ]"
             ),
             Question(
                 id = "$readingId-q5",
                 readingId = readingId,
                 type = TopikQuestionType.GRAMMAR_AND_EXPRESSION,
-                text = "Choose the best phrase for [ ㉮ ] in the sentence below.\n\"Psychologists usually suggest starting with small, realistic rules [ ㉮ ] trying to achieve perfection on day one.\"",
+                text = "Choose the best phrase for [ A ] in the sentence below.\n\"Psychologists usually suggest starting with small, realistic rules [ A ] trying to achieve perfection on day one.\"",
                 options = listOf(
                     "because of",
                     "instead of",
@@ -110,14 +128,18 @@ object TopikSeedData {
                     "according to"
                 ),
                 correctAnswer = 1,
-                explanation = "\"Instead of\" cleanly contrasts starting small with trying to be perfect immediately.",
-                evidence = "starting with small, realistic rules [ ㉮ ] trying to achieve perfection on day one."
+                explanation = if (isRussian) {
+                    "Фраза \"instead of\" (вместо) точно противопоставляет небольшие шаги попытке достичь идеала в первый же день."
+                } else {
+                    "\"Instead of\" cleanly contrasts starting small with trying to be perfect immediately."
+                },
+                evidence = "starting with small, realistic rules [ A ] trying to achieve perfection on day one."
             ),
             Question(
                 id = "$readingId-q6",
                 readingId = readingId,
                 type = TopikQuestionType.BLANK_INFERENCE,
-                text = "Choose the best phrase for [ ㉯ ] in the final sentence.\n\"Ultimately, a healthy digital reset is not about rejecting technology—it is about [ ㉯ ] over your own attention.\"",
+                text = "Choose the best phrase for [ B ] in the final sentence.\n\"Ultimately, a healthy digital reset is not about rejecting technology—it is about [ B ] over your own attention.\"",
                 options = listOf(
                     "regaining control",
                     "losing interest",
@@ -125,8 +147,12 @@ object TopikSeedData {
                     "giving advice"
                 ),
                 correctAnswer = 0,
-                explanation = "The contrast \"not about rejecting technology—it is about...\" points directly to taking back control of one's focus.",
-                evidence = "it is about [ ㉯ ] over your own attention."
+                explanation = if (isRussian) {
+                    "Контраст «не отказ от технологий, а...» прямо указывает на возвращение контроля над собственным вниманием."
+                } else {
+                    "The contrast \"not about rejecting technology—it is about...\" points directly to taking back control of one's focus."
+                },
+                evidence = "it is about [ B ] over your own attention."
             ),
             Question(
                 id = "$readingId-q7",
@@ -140,7 +166,11 @@ object TopikSeedData {
                     "Nostalgic about life without electricity"
                 ),
                 correctAnswer = 1,
-                explanation = "The writer values technology's convenience while warmly recommending balanced, doable habits.",
+                explanation = if (isRussian) {
+                    "Автор ценит удобство технологий и одновременно мягко предлагает сбалансированные, выполнимые привычки."
+                } else {
+                    "The writer values technology's convenience while warmly recommending balanced, doable habits."
+                },
                 evidence = "a healthy digital reset is not about rejecting technology"
             ),
             Question(
@@ -155,7 +185,11 @@ object TopikSeedData {
                     "To argue that governments should limit Wi-Fi at night"
                 ),
                 correctAnswer = 0,
-                explanation = "The article explains mental fatigue from screens and offers simple, realistic ways to reset.",
+                explanation = if (isRussian) {
+                    "Статья объясняет умственную усталость от экранов и предлагает простые, реалистичные способы перезагрузки."
+                } else {
+                    "The article explains mental fatigue from screens and offers simple, realistic ways to reset."
+                },
                 evidence = "Simple habits like leaving your phone outside the bedroom or enjoying screen-free meals..."
             ),
             Question(
@@ -170,7 +204,11 @@ object TopikSeedData {
                     "Designed only for short vacations"
                 ),
                 correctAnswer = 0,
-                explanation = "In contrast to quitting overnight (which fails), simple habits are sustainable—meaning you can stick with them long term.",
+                explanation = if (isRussian) {
+                    "В противопоставление резкому отказу за один день, слово \"sustainable\" означает привычки, которых легко придерживаться долго."
+                } else {
+                    "In contrast to quitting overnight (which fails), simple habits are sustainable—meaning you can stick with them long term."
+                },
                 evidence = "Simple habits... are far more sustainable."
             ),
             Question(
@@ -185,7 +223,11 @@ object TopikSeedData {
                     "Bedtime habits have no connection to attention span."
                 ),
                 correctAnswer = 0,
-                explanation = "The author notes that people who quit technology abruptly often feel anxious or disconnected, showing extreme bans can backfire.",
+                explanation = if (isRussian) {
+                    "Автор отмечает, что люди, резко отказывающиеся от технологий, часто испытывают тревогу или чувство оторванности, то есть крайности могут навредить."
+                } else {
+                    "The author notes that people who quit technology abruptly often feel anxious or disconnected, showing extreme bans can backfire."
+                },
                 evidence = "People who quit all technology abruptly often feel anxious or disconnected from friends."
             )
         )
@@ -194,10 +236,14 @@ object TopikSeedData {
             Vocabulary(
                 id = "vocab-seed-1",
                 word = "fatigue",
-                translation = "усталость, переутомление",
+                translation = if (isRussian) "усталость, переутомление" else "extreme tiredness from mental or physical effort",
                 transcription = "/fəˈtiːɡ/",
                 example = "Instant messages and smart apps create a quiet form of mental fatigue.",
-                exampleTranslation = "Мгновенные сообщения и умные приложения создают тихую умственную усталость.",
+                exampleTranslation = if (isRussian) {
+                    "Мгновенные сообщения и умные приложения создают тихую умственную усталость."
+                } else {
+                    "Constant alerts and apps cause a subtle kind of mental tiredness."
+                },
                 translationStatus = TranslationStatus.Translated,
                 learningStatus = LearningStatus.NotStarted,
                 exportStatus = ExportStatus.NeedsExport,
@@ -208,10 +254,14 @@ object TopikSeedData {
             Vocabulary(
                 id = "vocab-seed-2",
                 word = "noticeably",
-                translation = "заметно, ощутимо",
-                transcription = "/ˈnəʊtɪsəbli/",
+                translation = if (isRussian) "заметно, ощутимо" else "in a way that is easy to see or feel",
+                transcription = "/ˈnoʊtɪsəbli/",
                 example = "Participants reported noticeably lower stress and deeper sleep.",
-                exampleTranslation = "Участники отметили заметное снижение стресса и более глубокий сон.",
+                exampleTranslation = if (isRussian) {
+                    "Участники отметили заметное снижение стресса и более глубокий сон."
+                } else {
+                    "Participants experienced clearly lower stress and deeper sleep."
+                },
                 translationStatus = TranslationStatus.Translated,
                 learningStatus = LearningStatus.Learning,
                 exportStatus = ExportStatus.NeedsExport,
@@ -222,10 +272,14 @@ object TopikSeedData {
             Vocabulary(
                 id = "vocab-seed-3",
                 word = "abruptly",
-                translation = "резко, внезапно",
+                translation = if (isRussian) "резко, внезапно" else "suddenly and without warning",
                 transcription = "/əˈbrʌptli/",
                 example = "People who quit all technology abruptly often feel anxious.",
-                exampleTranslation = "Люди, которые резко отказываются от всех гаджетов, часто чувствуют тревогу.",
+                exampleTranslation = if (isRussian) {
+                    "Люди, которые резко отказываются от всех гаджетов, часто чувствуют тревогу."
+                } else {
+                    "People who suddenly drop all devices often feel anxious."
+                },
                 translationStatus = TranslationStatus.Translated,
                 learningStatus = LearningStatus.NotStarted,
                 exportStatus = ExportStatus.NeedsExport,
@@ -236,10 +290,14 @@ object TopikSeedData {
             Vocabulary(
                 id = "vocab-seed-4",
                 word = "sustainable",
-                translation = "устойчивый, выполнимый надолго",
+                translation = if (isRussian) "устойчивый, выполнимый надолго" else "able to be maintained over the long term",
                 transcription = "/səˈsteɪnəbl/",
                 example = "Simple daily habits are far more sustainable than strict bans.",
-                exampleTranslation = "Простые ежедневные привычки гораздо устойчивее, чем строгие запреты.",
+                exampleTranslation = if (isRussian) {
+                    "Простые ежедневные привычки гораздо устойчивее, чем строгие запреты."
+                } else {
+                    "Easy everyday habits last much longer than strict bans."
+                },
                 translationStatus = TranslationStatus.Translated,
                 learningStatus = LearningStatus.NotStarted,
                 exportStatus = ExportStatus.NeedsExport,
@@ -250,10 +308,14 @@ object TopikSeedData {
             Vocabulary(
                 id = "vocab-seed-5",
                 word = "regain",
-                translation = "вернуть, восстановить",
+                translation = if (isRussian) "вернуть, восстановить" else "to get back something lost",
                 transcription = "/rɪˈɡeɪn/",
                 example = "A digital reset helps you regain control over your attention.",
-                exampleTranslation = "Цифровая перезагрузка помогает вернуть контроль над вниманием.",
+                exampleTranslation = if (isRussian) {
+                    "Цифровая перезагрузка помогает вернуть контроль над вниманием."
+                } else {
+                    "A digital break helps you take back control of your focus."
+                },
                 translationStatus = TranslationStatus.Translated,
                 learningStatus = LearningStatus.Learned,
                 exportStatus = ExportStatus.Exported,
@@ -278,13 +340,13 @@ object TopikSeedData {
         val isRussian = language == AppLanguage.RUSSIAN
 
         val passage = """
-            Many of us are so used to short videos and quick summaries that finishing a longer article feels surprisingly hard. Scrolling rapidly and scanning only for keywords works well when you need a fast answer, [ ㉮ ] it slowly weakens your ability to follow a writer's full line of thought.
+            Many of us are so used to short videos and quick summaries that finishing a longer article feels surprisingly hard. Scrolling rapidly and scanning only for keywords works well when you need a fast answer, [ A ] it slowly weakens your ability to follow a writer's full line of thought.
 
-            In response to this shift, an older habit called "slow reading" is gaining new fans. [ ㉠ ] Slow reading is not about finishing a book as quickly as possible. Instead, it invites you to pause after a paragraph, notice how ideas connect, and question the author's claims. [ ㉡ ] In a recent classroom study, students who read carefully for twenty minutes a day and jotted down short notes understood complex arguments far better than classmates who rushed through twice as many pages.
+            In response to this shift, an older habit called "slow reading" is gaining new fans. [ 1 ] Slow reading is not about finishing a book as quickly as possible. Instead, it invites you to pause after a paragraph, notice how ideas connect, and question the author's claims. [ 2 ] In a recent classroom study, students who read carefully for twenty minutes a day and jotted down short notes understood complex arguments far better than classmates who rushed through twice as many pages.
 
-            Slow reading also turns you from a passive reader into an active thinker. When you meet an unfamiliar word, guessing its meaning from context helps your brain lock it into memory. Underlining memorable expressions and imagining an opposing point of view naturally build critical thinking. [ ㉢ ]
+            Slow reading also turns you from a passive reader into an active thinker. When you meet an unfamiliar word, guessing its meaning from context helps your brain lock it into memory. Underlining memorable expressions and imagining an opposing point of view naturally build critical thinking. [ 3 ]
 
-            At first, slowing down in a busy schedule can feel <u>easier said than done</u>. Still, if you give yourself just ten quiet minutes each day to savor every sentence, reading becomes much more than collecting facts—it becomes a reliable way to [ ㉯ ] your own ideas. [ ㉣ ]
+            At first, slowing down in a busy schedule can feel <u>easier said than done</u>. Still, if you give yourself just ten quiet minutes each day to savor every sentence, reading becomes much more than collecting facts—it becomes a reliable way to [ B ] your own ideas. [ 4 ]
         """.trimIndent()
 
         val reading = Reading(
@@ -359,20 +421,20 @@ object TopikSeedData {
                 readingId = readingId,
                 type = TopikQuestionType.SENTENCE_INSERTION,
                 text = "Where does the following sentence fit best?\n\"It puts depth of understanding ahead of raw reading speed.\"",
-                options = listOf("㉠", "㉡", "㉢", "㉣"),
+                options = listOf("1", "2", "3", "4"),
                 correctAnswer = 0,
                 explanation = if (isRussian) {
                     "Местоимение \"It\" указывает на \"slow reading\" в конце предыдущего предложения, а следующее предложение уточняет эту мысль."
                 } else {
                     "\"It\" refers directly to \"slow reading\" in the preceding sentence, introducing the definition that follows."
                 },
-                evidence = "...an older habit called \"slow reading\" is gaining new fans. [ ㉠ ] Slow reading is not about finishing a book as quickly as possible."
+                evidence = "...an older habit called \"slow reading\" is gaining new fans. [ 1 ] Slow reading is not about finishing a book as quickly as possible."
             ),
             Question(
                 id = "$readingId-q5",
                 readingId = readingId,
                 type = TopikQuestionType.GRAMMAR_AND_EXPRESSION,
-                text = "Choose the best connector for [ ㉮ ] in the sentence below.\n\"Scrolling rapidly and scanning only for keywords works well when you need a fast answer, [ ㉮ ] it slowly weakens your ability to follow a writer's full line of thought.\"",
+                text = "Choose the best connector for [ A ] in the sentence below.\n\"Scrolling rapidly and scanning only for keywords works well when you need a fast answer, [ A ] it slowly weakens your ability to follow a writer's full line of thought.\"",
                 options = listOf(
                     "because",
                     "but",
@@ -385,13 +447,13 @@ object TopikSeedData {
                 } else {
                     "The sentence contrasts an upside (\"works well\") with a downside (\"weakens your ability\"), requiring \"but\"."
                 },
-                evidence = "works well when you need a fast answer, [ ㉮ ] it slowly weakens your ability"
+                evidence = "works well when you need a fast answer, [ A ] it slowly weakens your ability"
             ),
             Question(
                 id = "$readingId-q6",
                 readingId = readingId,
                 type = TopikQuestionType.BLANK_INFERENCE,
-                text = "Choose the best word for [ ㉯ ] in the final sentence.\n\"...reading becomes much more than collecting facts—it becomes a reliable way to [ ㉯ ] your own ideas.\"",
+                text = "Choose the best word for [ B ] in the final sentence.\n\"...reading becomes much more than collecting facts—it becomes a reliable way to [ B ] your own ideas.\"",
                 options = listOf(
                     "sharpen",
                     "forget",
@@ -404,7 +466,7 @@ object TopikSeedData {
                 } else {
                     "\"Sharpen\" fits the passage's theme of training and strengthening your own thinking skills."
                 },
-                evidence = "it becomes a reliable way to [ ㉯ ] your own ideas."
+                evidence = "it becomes a reliable way to [ B ] your own ideas."
             ),
             Question(
                 id = "$readingId-q7",
@@ -507,7 +569,7 @@ object TopikSeedData {
                 id = "sample-vocab-2",
                 word = "jot down",
                 translation = if (isRussian) "быстро записать, набросать заметку" else "to write down quickly",
-                transcription = "/ˌdʒɒt ˈdaʊn/",
+                transcription = "/ˌdʒɑːt ˈdaʊn/",
                 example = "Students who jotted down short notes understood the article far better.",
                 exampleTranslation = if (isRussian) {
                     "Студенты, которые делали короткие заметки, понимали статью гораздо лучше."
@@ -525,7 +587,7 @@ object TopikSeedData {
                 id = "sample-vocab-3",
                 word = "opposing",
                 translation = if (isRussian) "противоположный" else "completely different or opposite",
-                transcription = "/əˈpəʊzɪŋ/",
+                transcription = "/əˈpoʊzɪŋ/",
                 example = "Imagining an opposing point of view naturally builds critical thinking.",
                 exampleTranslation = if (isRussian) {
                     "Размышление о противоположной точке зрения естественно развивает критическое мышление."

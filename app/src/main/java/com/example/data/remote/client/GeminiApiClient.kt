@@ -304,6 +304,7 @@ class GeminiApiClient(
     }
 
     private suspend fun resolveEffectiveApiKey(): String? {
+        apiKeyDataStore?.migrateLegacyApiKeyIfNeeded()
         val storedKey = apiKeyDataStore?.apiKeyFlow?.firstOrNull()?.trim().orEmpty()
         val effectiveApiKey = storedKey.ifBlank { apiKey.trim() }
         if (effectiveApiKey.isBlank() || effectiveApiKey == "MY_GEMINI_API_KEY" || effectiveApiKey == "PLACEHOLDER_KEY") {
@@ -314,8 +315,8 @@ class GeminiApiClient(
     }
 
     /**
-     * Tries each model in [models] sequentially. On transient failures (HTTP 503, HTTP 429,
-     * [SocketTimeoutException], or [TimeoutCancellationException]), waits [fallbackDelayMs]
+     * Tries each model in [models] sequentially. On transient failures (HTTP 404, 429, 500, 502,
+     * 503, 504, [SocketTimeoutException], or [TimeoutCancellationException]), waits [fallbackDelayMs]
      * and advances to the next fallback model. Non-timeout [CancellationException] is always
      * rethrown immediately.
      */
@@ -411,16 +412,16 @@ class GeminiApiClient(
 
             Structure requirements:
             1. Passage: 3 to 4 cohesive, lively English paragraphs (great for everyday reading — science, tech, culture, stories, sports, or psychology; avoid dry exam-only topics).
-               - Include ALL 4 markers `[ ㉠ ]`, `[ ㉡ ]`, `[ ㉢ ]`, `[ ㉣ ]` cleanly inside the passage for `SENTENCE_INSERTION`.
+               - Include ALL 4 markers `[ 1 ]`, `[ 2 ]`, `[ 3 ]`, `[ 4 ]` cleanly inside the passage for `SENTENCE_INSERTION`.
                - Wrap the `UNDERLINED_MEANING` figurative or context-loaded phrase in `<u>...</u>`.
-               - Replace the `GRAMMAR_AND_EXPRESSION` connector/expression with `[ ㉮ ]` and the `BLANK_INFERENCE` conceptual phrase with `[ ㉯ ]` — NEVER leave the correct answer printed next to `[ ㉮ ]` or `[ ㉯ ]` in the passage or question!
+               - Replace the `GRAMMAR_AND_EXPRESSION` connector/expression with `[ A ]` and the `BLANK_INFERENCE` conceptual phrase with `[ B ]` — NEVER leave the correct answer printed next to `[ A ]` or `[ B ]` in the passage or question!
             2. Questions: Exactly 10 questions, each strictly mapping to one of the 10 types in order:
                Q1: "MAIN_IDEA" (overall central idea/summary, distinct from attitude & purpose)
                Q2: "DETAIL_MATCH" (paraphrased fact matching the passage)
                Q3: "SENTENCE_ORDERING" (4 English sentences labeled (A), (B), (C), (D) using reference chains)
-               Q4: "SENTENCE_INSERTION" (insert one English sentence at `["㉠", "㉡", "㉢", "㉣"]`)
-               Q5: "GRAMMAR_AND_EXPRESSION" (include short context sentence with `[ ㉮ ]` in `text`; NO answer spoiler)
-               Q6: "BLANK_INFERENCE" (include short context sentence with `[ ㉯ ]` in `text`; NO answer spoiler)
+               Q4: "SENTENCE_INSERTION" (insert one English sentence at `["1", "2", "3", "4"]`)
+               Q5: "GRAMMAR_AND_EXPRESSION" (include short context sentence with `[ A ]` in `text`; NO answer spoiler)
+               Q6: "BLANK_INFERENCE" (include short context sentence with `[ B ]` in `text`; NO answer spoiler)
                Q7: "MOOD_AND_ATTITUDE" (author's tone or attitude)
                Q8: "WRITER_PURPOSE" (why the author wrote the article)
                Q9: "UNDERLINED_MEANING" (contextual meaning of the `<u>...</u>` expression)
@@ -461,8 +462,8 @@ class GeminiApiClient(
             "gemini-3.1-flash-lite",
             "gemini-3.8-flash"
         )
-        val TRANSIENT_HTTP_CODES: Set<Int> = setOf(429, 503)
-        val FALLBACK_HTTP_CODES: Set<Int> = setOf(404, 429, 503)
+        val TRANSIENT_HTTP_CODES: Set<Int> = setOf(429, 500, 502, 503, 504)
+        val FALLBACK_HTTP_CODES: Set<Int> = setOf(404, 429, 500, 502, 503, 504)
         const val FALLBACK_DELAY_MS = 1000L
         const val AGENT_1_THINKING_LEVEL = "low"
         const val AGENT_2_THINKING_LEVEL = "minimal"

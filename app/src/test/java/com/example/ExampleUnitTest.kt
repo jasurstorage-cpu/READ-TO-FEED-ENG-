@@ -310,18 +310,18 @@ class ExampleUnitTest {
     fun `PromptConstants unifies Agent 1 schema and localizes Agent 2 target language`() {
         val agent1Prompt = com.example.data.remote.ai.PromptConstants.buildAgent1SystemPrompt(
             level = TopikLevel.LEVEL_4,
-            topic = "커피의 역사"
+            topic = "History of Coffee"
         )
-        assertTrue(agent1Prompt.contains("커피의 역사"))
-        assertTrue(agent1Prompt.contains("600 to 900"))
+        assertTrue(agent1Prompt.contains("History of Coffee"))
+        assertTrue(agent1Prompt.contains("260 to 350 words"))
+        assertTrue(agent1Prompt.contains("CEFR B1"))
         assertTrue(agent1Prompt.contains("\"passage\""))
-        assertTrue(agent1Prompt.contains("Do NOT generate question explanations or vocabulary lists"))
+        assertTrue(agent1Prompt.contains("Do NOT generate explanations or vocabulary lists"))
         assertTrue(agent1Prompt.contains("Anti-Spoiler Rule"))
-        assertTrue(agent1Prompt.contains("[ ㉮ ]"))
-        assertTrue(agent1Prompt.contains("반드시"))
-        assertTrue(agent1Prompt.contains("이 글의 내용으로 알 수 있는 것은 무엇입니까?"))
-        assertTrue(agent1Prompt.contains("㉠"))
-        assertTrue(agent1Prompt.contains("㉣"))
+        assertTrue(agent1Prompt.contains("[ A ]"))
+        assertTrue(agent1Prompt.contains("[ B ]"))
+        assertTrue(agent1Prompt.contains("[ 1 ]"))
+        assertTrue(agent1Prompt.contains("[ 4 ]"))
         assertTrue(!agent1Prompt.contains("articleTitle"))
 
         val agent2En = com.example.data.remote.ai.PromptConstants.buildAgent2SystemPrompt(
@@ -705,8 +705,9 @@ class ExampleUnitTest {
     @Test
     fun `CsvExporter uses comma delimiter by default and quotes cells with commas synonyms quotes and newlines`() {
         val seedEntries = TopikSeedData.createFallbackReadingWithQuestions(
-            topic = "디지털 디톡스",
-            level = TopikLevel.LEVEL_4
+            topic = "Digital Detox",
+            level = TopikLevel.LEVEL_4,
+            language = com.example.data.local.AppLanguage.RUSSIAN
         ).second
 
         val complexEntry = Vocabulary(
@@ -737,7 +738,7 @@ class ExampleUnitTest {
         val csv = com.example.ui.saved.CsvExporter.formatVocabularyCsv(allEntries)
 
         // UTF-8 BOM + 2-column English header + CRLF + round-trip check
-        assertTrue(csv.startsWith("\uFEFFTranslation,Korean\r\n"))
+        assertTrue(csv.startsWith("\uFEFFTranslation,English\r\n"))
         val utf8Bytes = csv.toByteArray(java.nio.charset.StandardCharsets.UTF_8)
         assertEquals(0xEF.toByte(), utf8Bytes[0])
         assertEquals(0xBB.toByte(), utf8Bytes[1])
@@ -745,9 +746,9 @@ class ExampleUnitTest {
         val decoded = String(utf8Bytes, java.nio.charset.StandardCharsets.UTF_8)
         assertEquals(csv, decoded)
 
-        // Verify strictly 2 columns: Translation first, Korean second (no transcription or example)
-        assertTrue(decoded.contains("\"перегрузка, перегруженность\",과부하\r\n"))
-        assertTrue(decoded.contains("\"инициатива, ведущая роль, контроль\",주도권\r\n"))
+        // Verify strictly 2 columns: Translation first, English second (no transcription or example)
+        assertTrue(decoded.contains("\"усталость, переутомление\",fatigue\r\n"))
+        assertTrue(decoded.contains("\"заметно, ощутимо\",noticeably\r\n"))
         assertTrue(decoded.contains("\"выражение, синоним \"\"фраза\"\", оборот\",\"표현, 문장\"\r\n"))
         assertTrue(!decoded.contains("[표현 / 表現]"))
         assertTrue(!decoded.contains("첫째 줄입니다."))
@@ -757,7 +758,7 @@ class ExampleUnitTest {
         // Full RFC 4180 round-trip parse (stripping leading BOM): header + all data rows preserved
         val parsedRows = parseRfc4180Csv(decoded.removePrefix("\uFEFF"), delimiter = ',')
         assertEquals(allEntries.size + 1, parsedRows.size)
-        assertEquals(listOf("Translation", "Korean"), parsedRows[0])
+        assertEquals(listOf("Translation", "English"), parsedRows[0])
         allEntries.forEachIndexed { index, expected ->
             val row = parsedRows[index + 1]
             assertEquals(2, row.size)
@@ -770,17 +771,17 @@ class ExampleUnitTest {
             words = listOf(complexEntry),
             language = com.example.data.local.AppLanguage.RUSSIAN
         )
-        assertTrue(ruCsv.startsWith("\uFEFFПеревод,Корейский\r\n"))
+        assertTrue(ruCsv.startsWith("\uFEFFПеревод,Английский\r\n"))
     }
 
     @Test
     fun `CsvExporter supports custom delimiter and empty list safely`() {
         assertEquals(
-            "\uFEFFTranslation,Korean\r\n",
+            "\uFEFFTranslation,English\r\n",
             com.example.ui.saved.CsvExporter.formatVocabularyCsv(emptyList())
         )
         assertEquals(
-            "\uFEFFПеревод,Корейский\r\n",
+            "\uFEFFПеревод,Английский\r\n",
             com.example.ui.saved.CsvExporter.formatVocabularyCsv(
                 emptyList(),
                 com.example.data.local.AppLanguage.RUSSIAN
@@ -800,12 +801,12 @@ class ExampleUnitTest {
             delimiter = ';'
         )
         assertEquals(
-            "\uFEFFTranslation;Korean\r\nслово, термин;\"단어;어휘\"\r\n",
+            "\uFEFFTranslation;English\r\nслово, термин;\"단어;어휘\"\r\n",
             semicolonCsv
         )
         val parsed = parseRfc4180Csv(semicolonCsv.removePrefix("\uFEFF"), delimiter = ';')
         assertEquals(2, parsed.size)
-        assertEquals(listOf("Translation", "Korean"), parsed[0])
+        assertEquals(listOf("Translation", "English"), parsed[0])
         assertEquals(listOf("слово, термин", "단어;어휘"), parsed[1])
     }
 
@@ -918,10 +919,29 @@ class ExampleUnitTest {
         state.toggleHighlight(state.activeSelection!!)
         assertEquals(listOf(0..0, 2..2), state.pinnedHighlights[0])
 
-        // Arbitrary multi-word + punctuation selection trims outer spaces cleanly while keeping inner spaces
+        // Arbitrary multi-word selection trims outer spaces and trailing punctuation cleanly
         state.selectRange(paragraphIndex = 0, start = 3, end = 13, paragraph = paragraph)
-        assertEquals("천천히 시작합니다.", state.activeSelection?.text)
-        assertEquals(4..13, state.activeSelection?.range)
+        assertEquals("천천히 시작합니다", state.activeSelection?.text)
+        assertEquals(4..12, state.activeSelection?.range)
+    }
+
+    @Test
+    fun `English word expansion trims outer punctuation preserves apostrophes and hyphens and extracts containing sentence`() {
+        val text = "Dr. Smith said, \"It's a well-known habit—don't quit!\" Next sentence starts here."
+        val dontIdx = text.indexOf("n't")
+        val dontRange = com.example.ui.reader.expandToWord(text, dontIdx)!!
+        assertEquals("don't", text.substring(dontRange))
+
+        val hyphenIdx = text.indexOf("known")
+        val hyphenRange = com.example.ui.reader.expandToWord(text, hyphenIdx)!!
+        assertEquals("well-known", text.substring(hyphenRange))
+
+        val normalized = com.example.ui.reader.normalizeCharRange(text, text.indexOf("\"It's"), text.indexOf("quit!") + 4)!!
+        assertEquals("It's a well-known habit—don't quit", text.substring(normalized))
+
+        val state = com.example.ui.reader.ReaderSelectionState()
+        state.selectRange(0, dontRange.first, dontRange.last, text)
+        assertEquals("Dr. Smith said, \"It's a well-known habit—don't quit!\"", state.activeSelection?.contextSentence)
     }
 
     @Test
@@ -1028,7 +1048,7 @@ class ExampleUnitTest {
             )
         )
         assertEquals(
-            "260 печ. · нужен тест 4급+",
+            "260 печ. · нужен тест B1+",
             com.example.domain.model.StudyProgressCalculator.formatStageCookieProgress(
                 totalCookies = 260,
                 stage = gatedStage4.stage,
@@ -1038,7 +1058,7 @@ class ExampleUnitTest {
             )
         )
         assertEquals(
-            "500 печ. · нужен тест 5–6급",
+            "500 печ. · нужен тест B2",
             com.example.domain.model.StudyProgressCalculator.formatStageCookieProgress(
                 totalCookies = 500,
                 stage = gatedStage5.stage,

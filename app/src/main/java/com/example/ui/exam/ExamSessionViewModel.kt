@@ -9,13 +9,20 @@ import com.example.domain.model.ExamDocument
 import com.example.domain.model.ExamDraft
 import com.example.domain.model.ExamMode
 import com.example.domain.model.ExamQuestion
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 sealed interface ExamSessionUiState {
     data object Loading : ExamSessionUiState
@@ -47,8 +54,14 @@ class ExamSessionViewModel(
     private val _uiState = MutableStateFlow<ExamSessionUiState>(ExamSessionUiState.Loading)
     val uiState: StateFlow<ExamSessionUiState> = _uiState.asStateFlow()
 
+    private val _submittedAttempt = MutableSharedFlow<ExamAttempt>(extraBufferCapacity = 1)
+    val submittedAttempt: SharedFlow<ExamAttempt> = _submittedAttempt.asSharedFlow()
+
+    private val draftMutex = Mutex()
     private var timerJob: Job? = null
     private var autoSubmitTriggered = false
+    @Volatile
+    private var hasSubmitted = false
 
     init {
         viewModelScope.launch {
@@ -113,13 +126,13 @@ class ExamSessionViewModel(
                 }
                 if (mode == ExamMode.TIMED_EXAM && nextRemaining == 0 && !autoSubmitTriggered) {
                     autoSubmitTriggered = true
-                    onAutoTimeExpired?.invoke()
+                    submitExam { attempt ->
+                        _submittedAttempt.tryEmit(attempt)
+                    }
                 }
             }
         }
     }
-
-    var onAutoTimeExpired: (() -> Unit)? = null
 
     fun selectAnswer(questionNumber: Int, optionIndex: Int) {
         val updated = updateActive { state ->
@@ -174,7 +187,7 @@ class ExamSessionViewModel(
 
     fun saveDraftAndExit(onDone: () -> Unit) {
         val active = _uiState.value as? ExamSessionUiState.Active
-        if (active == null) {
+        if (active == null || hasSubmitted) {
             onDone()
             return
         }
@@ -187,13 +200,14 @@ class ExamSessionViewModel(
 
     fun saveDraftSilently() {
         val active = _uiState.value as? ExamSessionUiState.Active ?: return
-        if (active.isSubmitting) return
+        if (hasSubmitted || active.isSubmitting) return
         persistDraftAsync(active)
     }
 
     fun submitExam(onSubmitted: (ExamAttempt) -> Unit) {
         val active = _uiState.value as? ExamSessionUiState.Active ?: return
-        if (active.isSubmitting) return
+        if (hasSubmitted || active.isSubmitting) return
+        hasSubmitted = true
         timerJob?.cancel()
         _uiState.update { state ->
             (state as? ExamSessionUiState.Active)?.copy(
@@ -203,14 +217,27 @@ class ExamSessionViewModel(
             ) ?: state
         }
         viewModelScope.launch {
-            val attempt = examRepository.submitExam(
-                exam = active.exam,
-                mode = active.mode,
-                answers = active.answers,
-                flaggedQuestions = active.flaggedQuestions,
-                elapsedSeconds = active.elapsedSeconds
-            )
-            onSubmitted(attempt)
+            try {
+                val attempt = draftMutex.withLock {
+                    examRepository.submitExam(
+                        exam = active.exam,
+                        mode = active.mode,
+                        answers = active.answers,
+                        flaggedQuestions = active.flaggedQuestions,
+                        elapsedSeconds = active.elapsedSeconds
+                    )
+                }
+                onSubmitted(attempt)
+            } catch (ce: CancellationException) {
+                hasSubmitted = false
+                throw ce
+            } catch (e: Exception) {
+                hasSubmitted = false
+                Log.w("ExamSessionViewModel", "Failed submitting exam", e)
+                _uiState.update { state ->
+                    (state as? ExamSessionUiState.Active)?.copy(isSubmitting = false) ?: state
+                }
+            }
         }
     }
 
@@ -224,24 +251,37 @@ class ExamSessionViewModel(
     }
 
     private fun persistDraftAsync(state: ExamSessionUiState.Active) {
+        if (hasSubmitted || state.isSubmitting) return
         viewModelScope.launch {
             saveDraftNow(state)
         }
     }
 
     private suspend fun saveDraftNow(state: ExamSessionUiState.Active) {
-        examRepository.saveDraft(
-            ExamDraft(
-                examId = state.exam.examId,
-                mode = state.mode,
-                currentIndex = state.currentIndex,
-                answers = state.answers,
-                flaggedQuestions = state.flaggedQuestions,
-                remainingSeconds = state.remainingSeconds,
-                elapsedSeconds = state.elapsedSeconds,
-                updatedAtMillis = System.currentTimeMillis()
-            )
-        )
+        if (hasSubmitted || state.isSubmitting) return
+        try {
+            draftMutex.withLock {
+                if (hasSubmitted || (_uiState.value as? ExamSessionUiState.Active)?.isSubmitting == true) {
+                    return@withLock
+                }
+                examRepository.saveDraft(
+                    ExamDraft(
+                        examId = state.exam.examId,
+                        mode = state.mode,
+                        currentIndex = state.currentIndex,
+                        answers = state.answers,
+                        flaggedQuestions = state.flaggedQuestions,
+                        remainingSeconds = state.remainingSeconds,
+                        elapsedSeconds = state.elapsedSeconds,
+                        updatedAtMillis = System.currentTimeMillis()
+                    )
+                )
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Log.w("ExamSessionViewModel", "Failed persisting exam draft", e)
+        }
     }
 
     override fun onCleared() {

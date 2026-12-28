@@ -720,8 +720,13 @@ fun CreateReadingScreen(
                                 color = CreateEditorialColors.Background,
                                 border = BorderStroke(1.dp, CreateEditorialColors.GraphiteBorder)
                             ) {
+                                val categoryLabel = if (LocalAppLanguage.current == AppLanguage.RUSSIAN) {
+                                    type.categoryNameRu
+                                } else {
+                                    type.categoryNameKo
+                                }
                                 ReedText(
-                                    text = "${index + 1}. ${type.categoryNameKo}",
+                                    text = "${index + 1}. $categoryLabel",
                                     style = ReedTheme.typography.labelSmall,
                                     color = CreateEditorialColors.CharcoalBlack,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)

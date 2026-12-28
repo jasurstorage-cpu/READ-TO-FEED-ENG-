@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -90,6 +91,8 @@ class SettingsViewModel(
         dataStore.winterSnowEnabledFlow
     ) { _, _, _, _, _ ->
         true
+    }.catch {
+        emit(true)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
@@ -166,8 +169,14 @@ class SettingsViewModel(
 
     fun saveApiKey(apiKey: String) {
         viewModelScope.launch {
-            dataStore.saveApiKey(apiKey)
-            _showSavedFeedback.value = true
+            try {
+                dataStore.saveApiKey(apiKey)
+                _showSavedFeedback.value = true
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                _showSavedFeedback.value = false
+            }
         }
     }
 
@@ -431,6 +440,15 @@ class SettingsViewModel(
                     it.copy(
                         pendingRestorePayload = null,
                         feedback = feedback
+                    )
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                _backupUiState.update {
+                    it.copy(
+                        pendingRestorePayload = null,
+                        feedback = BackupFeedback.RESTORE_ERROR
                     )
                 }
             } finally {

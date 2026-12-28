@@ -20,7 +20,7 @@ import java.util.UUID
  * 4. Each question has non-blank text, 4 distinct non-blank options, 0..3 answer index, and non-blank evidence
  * 5. Explanation is optional (populated later by Agent 2)
  * 6. Marker-based SENTENCE_INSERTION questions reference markers that all exist in the passage
- * 7. Lettered blank questions ([ ㉮ ], [ ㉯ ]) appear in the passage and do not leak the answer adjacent to the blank
+ * 7. Lettered blank questions ([ A ], [ B ], plus legacy [ ㉮ ], [ ㉯ ]) appear in the passage and do not leak the answer adjacent to the blank
  */
 class TopikReadingValidator(
     private val json: Json = SharedJsonProvider.json
@@ -197,9 +197,27 @@ class TopikReadingValidator(
         correctAnswer: Int
     ) {
         if (type == TopikQuestionType.SENTENCE_INSERTION) {
-            val isMarkerQuestion = options.all { opt -> INSERTION_MARKERS.any { opt.contains(it) } }
-            if (isMarkerQuestion) {
-                val missingMarkers = INSERTION_MARKERS.filterNot { passage.contains(it) }
+            val isLegacyMarkerQuestion = options.all { opt ->
+                LEGACY_INSERTION_MARKERS.any { opt.contains(it) }
+            }
+            val isBracketedLatinOptions = options.all { opt ->
+                BRACKETED_LATIN_INSERTION_OPTION_REGEX.matches(opt.trim())
+            }
+            val isUnbracketedLatinOptions = options.all { opt ->
+                PLAIN_LATIN_INSERTION_OPTION_REGEX.matches(opt.trim())
+            } && LATIN_INSERTION_MARKERS.any { marker ->
+                bracketedMarkerRegex(marker).containsMatchIn(passage)
+            }
+            val isLatinMarkerQuestion = isBracketedLatinOptions || isUnbracketedLatinOptions
+            if (isLegacyMarkerQuestion) {
+                val missingMarkers = LEGACY_INSERTION_MARKERS.filterNot { passage.contains(it) }
+                require(missingMarkers.isEmpty()) {
+                    "Question ${index + 1} (SENTENCE_INSERTION) passage is missing markers: $missingMarkers"
+                }
+            } else if (isLatinMarkerQuestion) {
+                val missingMarkers = LATIN_INSERTION_MARKERS.filterNot { marker ->
+                    bracketedMarkerRegex(marker).containsMatchIn(passage)
+                }
                 require(missingMarkers.isEmpty()) {
                     "Question ${index + 1} (SENTENCE_INSERTION) passage is missing markers: $missingMarkers"
                 }
@@ -208,7 +226,7 @@ class TopikReadingValidator(
 
         if (type == TopikQuestionType.GRAMMAR_AND_EXPRESSION || type == TopikQuestionType.BLANK_INFERENCE) {
             val answer = options[correctAnswer]
-            for (marker in BLANK_MARKERS) {
+            for (marker in LEGACY_BLANK_MARKERS) {
                 val referencedInQuestion = questionText.contains(marker)
                 val presentInPassage = passage.contains(marker)
                 if (referencedInQuestion) {
@@ -217,36 +235,78 @@ class TopikReadingValidator(
                     }
                 }
                 if (presentInPassage) {
-                    require(!hasAdjacentSpoiler(passage, marker, answer)) {
+                    require(!hasAdjacentSpoiler(passage, marker, answer, requireBrackets = false)) {
                         "Question ${index + 1} (${type.name}) leaks answer next to blank marker '$marker' in passage"
                     }
                 }
                 if (referencedInQuestion) {
-                    require(!hasAdjacentSpoiler(questionText, marker, answer)) {
+                    require(!hasAdjacentSpoiler(questionText, marker, answer, requireBrackets = false)) {
                         "Question ${index + 1} (${type.name}) leaks answer next to blank marker '$marker' in question text"
+                    }
+                }
+            }
+            for (marker in LATIN_BLANK_MARKERS) {
+                val markerPattern = bracketedMarkerRegex(marker)
+                val referencedInQuestion = markerPattern.containsMatchIn(questionText)
+                val presentInPassage = markerPattern.containsMatchIn(passage)
+                if (referencedInQuestion) {
+                    require(presentInPassage) {
+                        "Question ${index + 1} (${type.name}) references blank marker '[ $marker ]' missing from passage"
+                    }
+                }
+                if (presentInPassage) {
+                    require(!hasAdjacentSpoiler(passage, marker, answer, requireBrackets = true)) {
+                        "Question ${index + 1} (${type.name}) leaks answer next to blank marker '[ $marker ]' in passage"
+                    }
+                }
+                if (referencedInQuestion) {
+                    require(!hasAdjacentSpoiler(questionText, marker, answer, requireBrackets = true)) {
+                        "Question ${index + 1} (${type.name}) leaks answer next to blank marker '[ $marker ]' in question text"
                     }
                 }
             }
         }
     }
 
-    private fun hasAdjacentSpoiler(text: String, marker: String, correctOption: String): Boolean {
+    private fun bracketedMarkerRegex(marker: String): Regex {
+        val escaped = Regex.escape(marker)
+        return Regex("""\[\s*$escaped\s*]|\(\s*$escaped\s*\)""")
+    }
+
+    private fun hasAdjacentSpoiler(
+        text: String,
+        marker: String,
+        correctOption: String,
+        requireBrackets: Boolean
+    ): Boolean {
         val cleanAnswer = correctOption.trim()
         if (cleanAnswer.length < 2) return false
         val escapedMarker = Regex.escape(marker)
         val escapedAnswer = Regex.escape(cleanAnswer)
         val gap = """[\s\[\]()（）“”"'‘’,.:;·]*"""
-        val spoilerBefore = Regex(
-            """$escapedAnswer$gap\[\s*$escapedMarker\s*\]|$escapedAnswer$gap\(\s*$escapedMarker\s*\)|$escapedAnswer[\s,.:;·]+$escapedMarker"""
-        )
-        val spoilerAfter = Regex(
-            """\[\s*$escapedMarker\s*\]$gap$escapedAnswer|\(\s*$escapedMarker\s*\)$gap$escapedAnswer|$escapedMarker[\s,.:;·]+$escapedAnswer"""
-        )
+        val spoilerBefore = if (requireBrackets) {
+            Regex("""$escapedAnswer$gap\[\s*$escapedMarker\s*\]|$escapedAnswer$gap\(\s*$escapedMarker\s*\)""")
+        } else {
+            Regex(
+                """$escapedAnswer$gap\[\s*$escapedMarker\s*\]|$escapedAnswer$gap\(\s*$escapedMarker\s*\)|$escapedAnswer[\s,.:;·]+$escapedMarker"""
+            )
+        }
+        val spoilerAfter = if (requireBrackets) {
+            Regex("""\[\s*$escapedMarker\s*\]$gap$escapedAnswer|\(\s*$escapedMarker\s*\)$gap$escapedAnswer""")
+        } else {
+            Regex(
+                """\[\s*$escapedMarker\s*\]$gap$escapedAnswer|\(\s*$escapedMarker\s*\)$gap$escapedAnswer|$escapedMarker[\s,.:;·]+$escapedAnswer"""
+            )
+        }
         return spoilerBefore.containsMatchIn(text) || spoilerAfter.containsMatchIn(text)
     }
 
     private companion object {
-        val INSERTION_MARKERS = listOf("㉠", "㉡", "㉢", "㉣")
-        val BLANK_MARKERS = listOf("㉮", "㉯")
+        val LATIN_INSERTION_MARKERS = listOf("1", "2", "3", "4")
+        val LEGACY_INSERTION_MARKERS = listOf("㉠", "㉡", "㉢", "㉣")
+        val LATIN_BLANK_MARKERS = listOf("A", "B")
+        val LEGACY_BLANK_MARKERS = listOf("㉮", "㉯")
+        val BRACKETED_LATIN_INSERTION_OPTION_REGEX = Regex("""^[\[\(]\s*[1-4]\s*[\]\)]$""")
+        val PLAIN_LATIN_INSERTION_OPTION_REGEX = Regex("""^[1-4]$""")
     }
 }

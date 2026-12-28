@@ -54,7 +54,7 @@ internal class ReaderSelectionState {
             start = normalized.first,
             end = normalized.last,
             text = fragment,
-            contextSentence = paragraph
+            contextSentence = extractContainingSentence(paragraph, normalized.first, normalized.last)
         )
     }
 
@@ -229,6 +229,135 @@ internal fun resolveDragFocusIndex(
     return approx
 }
 
+private val OUTER_TRIM_PUNCTUATION = setOf(
+    '"', '“', '”', '(', ')', '[', ']', ',', '.', ';', ':', '!', '?',
+    '\'', '’', '‘', '-', '–', '—'
+)
+
+private val COMMON_ABBREVIATIONS = setOf(
+    "mr", "mrs", "ms", "dr", "prof", "st", "jr", "sr", "vs", "etc",
+    "e.g", "i.e", "u.s", "u.k", "a.m", "p.m", "fig", "vol"
+)
+
+private fun isWordConnector(ch: Char): Boolean = ch == '\'' || ch == '’' || ch == '-'
+
+private fun isWordCharAt(text: String, index: Int): Boolean {
+    if (index !in text.indices) return false
+    val ch = text[index]
+    if (ch.isLetterOrDigit()) return true
+    if (isWordConnector(ch)) {
+        val left = index > 0 && text[index - 1].isLetterOrDigit()
+        val right = index < text.lastIndex && text[index + 1].isLetterOrDigit()
+        return left && right
+    }
+    return false
+}
+
+private fun isTrimmableBoundaryChar(ch: Char): Boolean =
+    ch.isWhitespace() || ch in OUTER_TRIM_PUNCTUATION
+
+private fun isSentenceBoundaryDot(text: String, dotIndex: Int): Boolean {
+    if (dotIndex !in text.indices || text[dotIndex] != '.') return false
+    // Skip decimal numbers like 3.5
+    if (dotIndex > 0 && text[dotIndex - 1].isDigit() &&
+        dotIndex + 1 < text.length && text[dotIndex + 1].isDigit()
+    ) {
+        return false
+    }
+    // Extract token ending at dotIndex to check abbreviations (e.g., Mr., Dr., e.g., i.e., U.S.)
+    var tokenStart = dotIndex
+    while (tokenStart > 0 && (text[tokenStart - 1].isLetter() || text[tokenStart - 1] == '.')) {
+        tokenStart--
+    }
+    val rawToken = text.substring(tokenStart, dotIndex).lowercase(java.util.Locale.ROOT)
+    if (rawToken in COMMON_ABBREVIATIONS) return false
+    // Single uppercase initial (e.g., "J. Smith")
+    if (rawToken.length == 1 && text[tokenStart].isUpperCase()) {
+        val after = dotIndex + 1
+        if (after < text.length && text[after].isWhitespace()) return false
+    }
+    // Dotted abbreviation like "e.g." or "U.S." where the next char is not end/whitespace
+    val after = dotIndex + 1
+    if (after < text.length && !text[after].isWhitespace() &&
+        text[after] !in setOf('"', '”', '’', '\'', ')', ']')
+    ) {
+        return false
+    }
+    return true
+}
+
+private fun isSentenceTerminator(text: String, index: Int): Boolean {
+    if (index !in text.indices) return false
+    return when (text[index]) {
+        '\n', '!', '?' -> true
+        '.' -> isSentenceBoundaryDot(text, index)
+        else -> false
+    }
+}
+
+internal fun extractContainingSentence(
+    paragraph: String,
+    selectionStart: Int,
+    selectionEnd: Int
+): String {
+    if (paragraph.isBlank()) return ""
+    val safeStart = minOf(selectionStart, selectionEnd).coerceIn(0, paragraph.lastIndex)
+    val safeEnd = maxOf(selectionStart, selectionEnd).coerceIn(0, paragraph.lastIndex)
+
+    var sentenceStart = 0
+    for (i in (safeStart - 1) downTo 0) {
+        if (isSentenceTerminator(paragraph, i)) {
+            sentenceStart = i + 1
+            break
+        }
+    }
+    // Skip leading closing quotes/whitespace left after the previous terminator
+    while (sentenceStart < safeStart &&
+        (paragraph[sentenceStart].isWhitespace() || paragraph[sentenceStart] in setOf('"', '”', '’', '\'', ')', ']'))
+    ) {
+        sentenceStart++
+    }
+
+    var sentenceEndExclusive = paragraph.length
+    for (i in safeEnd until paragraph.length) {
+        if (isSentenceTerminator(paragraph, i)) {
+            sentenceEndExclusive = if (paragraph[i] == '\n') i else i + 1
+            break
+        }
+    }
+    // Keep trailing closing quotes/parens attached to the sentence
+    while (sentenceEndExclusive < paragraph.length &&
+        paragraph[sentenceEndExclusive] in setOf('"', '”', '’', '\'', ')', ']')
+    ) {
+        sentenceEndExclusive++
+    }
+
+    val extracted = paragraph.substring(sentenceStart, sentenceEndExclusive).trim()
+    return extracted.ifEmpty { paragraph.trim() }
+}
+
+internal fun expandToWord(text: String, index: Int): IntRange? {
+    if (text.isEmpty() || index !in text.indices) return null
+    if (!isWordCharAt(text, index)) {
+        return expandToCodePoint(text, index)
+    }
+    var start = index
+    var end = index
+    while (start > 0 && isWordCharAt(text, start - 1)) {
+        start--
+    }
+    while (end < text.lastIndex && isWordCharAt(text, end + 1)) {
+        end++
+    }
+    if (Character.isLowSurrogate(text[start]) && start > 0) {
+        start--
+    }
+    if (Character.isHighSurrogate(text[end]) && end < text.lastIndex) {
+        end++
+    }
+    return start..end
+}
+
 internal fun expandToCodePoint(text: String, index: Int): IntRange? {
     if (text.isEmpty() || index !in text.indices) return null
     var start = index
@@ -247,9 +376,9 @@ internal fun normalizeCharRange(text: String, rawStart: Int, rawEnd: Int): IntRa
     var start = minOf(rawStart, rawEnd).coerceIn(0, text.lastIndex)
     var end = maxOf(rawStart, rawEnd).coerceIn(0, text.lastIndex)
 
-    while (start < end && text[start].isWhitespace()) start++
-    while (end > start && text[end].isWhitespace()) end--
-    if (text[start].isWhitespace()) return null
+    while (start < end && isTrimmableBoundaryChar(text[start])) start++
+    while (end > start && isTrimmableBoundaryChar(text[end])) end--
+    if (isTrimmableBoundaryChar(text[start])) return null
 
     if (Character.isLowSurrogate(text[start]) && start > 0) {
         start--

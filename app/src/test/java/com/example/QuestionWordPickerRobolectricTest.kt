@@ -80,6 +80,42 @@ class QuestionWordPickerRobolectricTest {
     }
 
     @Test
+    fun `English marker masking and word-boundary case-insensitive highlighting work accurately`() {
+        val blankSentence = "[ A ] Choose the best phrase for (B) in the trend."
+        val blankRange = findInitialQuestionSelectionRange(blankSentence)
+        assertNotNull(blankRange)
+        assertEquals("Choose", blankSentence.substring(blankRange!!))
+
+        val insertOption = "[ 1 ] Readers are influencing the trend in reading."
+        val insertRange = findInitialQuestionSelectionRange(insertOption)
+        assertNotNull(insertRange)
+        assertEquals("Readers", insertOption.substring(insertRange!!))
+
+        val text = "Reading and influencing a new trend in Seoul; don't ignore it."
+        val highlighted = annotateSavedWords(
+            parsed = AnnotatedString(text),
+            savedWords = setOf("in", "Trend", "don't"),
+            highlightBg = Color.Yellow
+        )
+        val matched = highlighted.spanStyles
+            .map { text.substring(it.start, it.end) }
+            .sorted()
+        assertEquals(listOf("don't", "in", "trend"), matched)
+
+        val occupied = mutableSetOf("Trend", "improve")
+        val deduped = com.example.ui.review.resolveNonDuplicateWord("Improving", "improve", occupied)
+        assertEquals("Improving", deduped)
+        val renamed = com.example.ui.review.resolveNonDuplicateWord("Influencing", "influence", occupied)
+        assertEquals("influence", renamed)
+
+        val hangulRegex = Regex("[가-힣㉠-㉣㉮-㉯]")
+        TopikQuestionType.entries.forEach { type ->
+            assertFalse("${type.name} categoryNameKo has Hangul", hangulRegex.containsMatchIn(type.categoryNameKo))
+            assertFalse("${type.name} description has Hangul", hangulRegex.containsMatchIn(type.description))
+        }
+    }
+
+    @Test
     fun `ReaderQuizScreen long-press opens inline selection bar without breaking single-tap option selection`() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val db = Room.inMemoryDatabaseBuilder(context, TopikDatabase::class.java)

@@ -61,10 +61,10 @@ class ReaderSelectionRobolectricTest {
                     db.readingDao().insertReading(
                         ReadingEntity(
                             id = "char-select-reading",
-                            title = "작업과 집중",
-                            topic = "집중력",
+                            title = "Daily Habits",
+                            topic = "Habits",
                             level = TopikLevel.LEVEL_4.displayName,
-                            passage = "작업을 천천히 진행합니다.",
+                            passage = "Well-known habits grow fast. Next sentence stays separate.",
                             createdAt = System.currentTimeMillis()
                         )
                     )
@@ -109,11 +109,14 @@ class ReaderSelectionRobolectricTest {
             .config[SemanticsActions.GetTextLayoutResult]
             .action?.invoke(layoutResults)
         val layout = layoutResults.first()
-        val firstCharCenter = layout.getBoundingBox(0).center
+        val passageText = "Well-known habits grow fast. Next sentence stays separate."
+        val targetStart = 0
+        val targetEnd = "Well-known".length
+        val insideTargetCenter = layout.getBoundingBox(0).center
 
-        // Tap ONLY the first syllable '작' inside '작업을'
+        // Tap inside 'Well-known' — must select the full hyphenated word (not a single character)
         paragraphNode.performTouchInput {
-            click(Offset(firstCharCenter.x, firstCharCenter.y))
+            click(Offset(insideTargetCenter.x, insideTargetCenter.y))
         }
         composeRule.waitUntil(5_000L) {
             composeRule.onAllNodesWithTag("contextual_action_bubble").fetchSemanticsNodes().isNotEmpty()
@@ -121,23 +124,24 @@ class ReaderSelectionRobolectricTest {
         composeRule.onNodeWithTag("selection_handle_start").assertIsDisplayed()
         composeRule.onNodeWithTag("selection_handle_end").assertIsDisplayed()
 
-        // Highlight '작' only and verify exact span style range [0, 1) (no word snapping to '작업을')
+        // Highlight full word and verify exact span style range [0, 10)
         composeRule.onNodeWithTag("bubble_action_highlight").performClick()
         composeRule.waitForIdle()
 
         val annotatedAfterHighlight = paragraphNode.fetchSemanticsNode().config[SemanticsProperties.Text].first()
         assertTrue(
-            annotatedAfterHighlight.spanStyles.any { it.start == 0 && it.end == 1 }
+            "Expected $targetStart..$targetEnd in ${annotatedAfterHighlight.spanStyles.map { it.start to it.end }}",
+            annotatedAfterHighlight.spanStyles.any { it.start == targetStart && it.end == targetEnd }
         )
 
-        // Re-fetch layout after SpanStyle split and tap second syllable '업' (index 1)
+        // Tap 'Well-known' again and save it; verify containing sentence excludes the second sentence
         val updatedLayoutResults = mutableListOf<TextLayoutResult>()
         paragraphNode.fetchSemanticsNode()
             .config[SemanticsActions.GetTextLayoutResult]
             .action?.invoke(updatedLayoutResults)
-        val secondCharCenter = updatedLayoutResults.first().getBoundingBox(1).center
+        val firstWordCenter = updatedLayoutResults.first().getBoundingBox(0).center
         paragraphNode.performTouchInput {
-            click(Offset(secondCharCenter.x, secondCharCenter.y))
+            click(Offset(firstWordCenter.x, firstWordCenter.y))
         }
         composeRule.waitUntil(5_000L) {
             composeRule.onAllNodesWithTag("bubble_action_save").fetchSemanticsNodes().isNotEmpty()
@@ -149,7 +153,7 @@ class ReaderSelectionRobolectricTest {
             db.vocabularyDao().getAllVocabulary().first()
         }
         assertEquals(1, savedWords.size)
-        assertEquals("업", savedWords.first().word)
-        assertEquals("작업을 천천히 진행합니다.", savedWords.first().example)
+        assertEquals("Well-known", savedWords.first().word)
+        assertEquals("Well-known habits grow fast.", savedWords.first().example)
     }
 }

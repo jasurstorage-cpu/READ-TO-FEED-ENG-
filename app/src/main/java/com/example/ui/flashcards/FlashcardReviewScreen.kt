@@ -62,7 +62,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -611,13 +610,6 @@ private fun FlashcardBackFace(
         }.joinToString(" · ")
     }
     val example = card.primaryExample
-    val phraseBreak = remember {
-        LineBreak(
-            strategy = LineBreak.Strategy.Simple,
-            strictness = LineBreak.Strictness.Normal,
-            wordBreak = LineBreak.WordBreak.Phrase
-        )
-    }
 
     Column(
         modifier = Modifier
@@ -680,8 +672,7 @@ private fun FlashcardBackFace(
                 text = example.ko,
                 style = ReedTheme.typography.bodyLarge.copy(
                     fontSize = 16.sp,
-                    lineHeight = 24.sp,
-                    lineBreak = phraseBreak
+                    lineHeight = 24.sp
                 ),
                 color = palette.textPrimary.copy(alpha = 0.92f),
                 textAlign = TextAlign.Center

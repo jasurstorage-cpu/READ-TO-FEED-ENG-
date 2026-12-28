@@ -37,7 +37,6 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -261,13 +260,6 @@ private fun TriageCardView(
     palette: FlashcardPalette,
     modifier: Modifier = Modifier
 ) {
-    val phraseBreak = remember {
-        LineBreak(
-            strategy = LineBreak.Strategy.Simple,
-            strictness = LineBreak.Strictness.Normal,
-            wordBreak = LineBreak.WordBreak.Phrase
-        )
-    }
     val metaLine = remember(card.pronunciation, card.hanja) {
         buildList {
             card.pronunciation?.trim()?.takeIf { it.isNotEmpty() }?.let { raw ->
@@ -421,8 +413,7 @@ private fun TriageCardView(
                         text = example.ko,
                         style = ReedTheme.typography.bodyLarge.copy(
                             fontSize = 15.5.sp,
-                            lineHeight = 23.sp,
-                            lineBreak = phraseBreak
+                            lineHeight = 23.sp
                         ),
                         color = palette.textPrimary.copy(alpha = 0.9f),
                         textAlign = TextAlign.Center,

@@ -12,6 +12,7 @@ import com.example.domain.repository.ReadingRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -167,8 +168,8 @@ class CreateReadingViewModel(
         val savedSoFar = batchSavedCount
         val requested = batchRequestedCount
         val firstId = batchFirstCreatedId
+        pendingOnSuccess = null
         generationJob?.cancel()
-        generationJob = null
         _uiState.update { current ->
             current.copy(
                 isGenerating = false,
@@ -189,6 +190,12 @@ class CreateReadingViewModel(
         }
     }
 
+    override fun onCleared() {
+        pendingOnSuccess = null
+        generationJob?.cancel()
+        super.onCleared()
+    }
+
     fun generateReading(onSuccess: (String) -> Unit) {
         val current = _uiState.value
         if (current.isGenerating || current.isQueueFull) return
@@ -207,7 +214,7 @@ class CreateReadingViewModel(
 
     private fun startBatchGeneration(onSuccess: (String) -> Unit) {
         val current = _uiState.value
-        if (current.isGenerating || current.isQueueFull) return
+        if (current.isGenerating || current.isQueueFull || generationJob?.isActive == true) return
 
         val requestedCount = current.selectedPackSize
             .coerceIn(1, current.maxQueueSize)
@@ -370,8 +377,35 @@ class CreateReadingViewModel(
                     )
                 }
                 throw e
+            } catch (e: Exception) {
+                val mappedError = mapError(e)
+                val savedCount = batchSavedCount
+                val firstId = batchFirstCreatedId
+                val requested = batchRequestedCount
+                _uiState.update { currentState ->
+                    currentState.copy(
+                        isGenerating = false,
+                        batchCurrentIndex = 0,
+                        batchTotalCount = 0,
+                        isMissingApiKey = mappedError is CreateReadingError.MissingApiKey,
+                        error = mappedError,
+                        batchSummary = if (requested > 1 && savedCount > 0) {
+                            BatchGenerationSummary(
+                                savedCount = savedCount,
+                                requestedCount = requested,
+                                firstCreatedId = firstId,
+                                wasCancelled = false,
+                                lastError = mappedError
+                            )
+                        } else {
+                            currentState.batchSummary
+                        }
+                    )
+                }
             } finally {
-                generationJob = null
+                if (generationJob === currentCoroutineContext()[Job]) {
+                    generationJob = null
+                }
             }
         }
     }

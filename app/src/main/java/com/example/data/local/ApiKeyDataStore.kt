@@ -6,10 +6,12 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.util.Log
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -26,7 +28,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -38,7 +39,10 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
-private val Context.settingsDataStore by preferencesDataStore(name = "topik_settings")
+private val Context.settingsDataStore by preferencesDataStore(
+    name = "topik_settings",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
+)
 
 private object ApiKeyCipher {
     private const val TAG = "ApiKeyCipher"
@@ -301,25 +305,12 @@ class ApiKeyDataStore(private val context: Context) {
     private val flashcardBonusStudyDayKeyPref = stringPreferencesKey("flashcard_bonus_study_day_key")
 
     val apiKeyFlow: Flow<String> = context.settingsDataStore.data
-        .transform { prefs ->
+        .map { prefs ->
             val encrypted = prefs[encryptedGeminiApiKeyPref]
             if (!encrypted.isNullOrBlank()) {
-                if (prefs.contains(geminiApiKeyPref)) {
-                    clearLegacyPlaintextKeyIfPresent()
-                }
-                emit(ApiKeyCipher.decrypt(context, encrypted))
+                ApiKeyCipher.decrypt(context, encrypted)
             } else {
-                val legacy = prefs[geminiApiKeyPref]?.trim().orEmpty()
-                if (legacy.isNotEmpty()) {
-                    val migratedCipher = migrateLegacyApiKeyIfNeeded()
-                    if (!migratedCipher.isNullOrBlank()) {
-                        emit(ApiKeyCipher.decrypt(context, migratedCipher))
-                    } else {
-                        emit("")
-                    }
-                } else {
-                    emit("")
-                }
+                prefs[geminiApiKeyPref]?.trim().orEmpty()
             }
         }
         .distinctUntilChanged()
@@ -426,14 +417,7 @@ class ApiKeyDataStore(private val context: Context) {
         val encrypted = if (trimmed.isEmpty()) {
             ""
         } else {
-            try {
-                ApiKeyCipher.encrypt(context, trimmed)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w("ApiKeyDataStore", "Failed to encrypt API key; refusing plaintext storage: ${e.message}")
-                return
-            }
+            ApiKeyCipher.encrypt(context, trimmed)
         }
         context.settingsDataStore.edit { prefs ->
             prefs.remove(geminiApiKeyPref)
@@ -470,7 +454,7 @@ class ApiKeyDataStore(private val context: Context) {
         com.example.widget.ReadToFeedWidgetUpdater.refreshAllAsync(context)
     }
 
-    private suspend fun migrateLegacyApiKeyIfNeeded(): String? {
+    suspend fun migrateLegacyApiKeyIfNeeded(): String? {
         return apiKeyMigrationMutex.withLock {
             var resolvedCipher: String? = null
             var encryptionFailed = false
@@ -801,6 +785,7 @@ class ApiKeyDataStore(private val context: Context) {
         val reminder = extractReminderPreferences(prefs)
         return com.example.data.backup.BackupPreferencesDto(
             appTheme = resolvedTheme.storageKey,
+            themeMode = prefs[themeModePref] ?: ThemeMode.SYSTEM.name,
             language = AppLanguage.fromTag(prefs[languagePref]).tag,
             readerTextSize = ReaderTextSize.fromStorageKey(prefs[readerTextSizePref]).storageKey,
             weeklyCookieTarget = WeeklyCookieTarget.fromCookies(prefs[weeklyCookieTargetPref]).cookies,
@@ -844,12 +829,15 @@ class ApiKeyDataStore(private val context: Context) {
         appliedBackupKey: String? = null
     ) {
         val resolvedTheme = AppTheme.fromStorageKey(snapshot.appTheme)
+        val resolvedThemeMode = ThemeMode.entries.firstOrNull {
+            it.name.equals(snapshot.themeMode, ignoreCase = true)
+        } ?: if (resolvedTheme.isDark) ThemeMode.DARK else ThemeMode.LIGHT
         val resolvedLanguage = AppLanguage.fromTag(snapshot.language)
         val resolvedTextSize = ReaderTextSize.fromStorageKey(snapshot.readerTextSize)
         val resolvedWeeklyTarget = WeeklyCookieTarget.fromCookies(snapshot.weeklyCookieTarget)
         context.settingsDataStore.edit { prefs ->
             prefs[appThemePref] = resolvedTheme.storageKey
-            prefs[themeModePref] = if (resolvedTheme.isDark) ThemeMode.DARK.name else ThemeMode.LIGHT.name
+            prefs[themeModePref] = resolvedThemeMode.name
             prefs[languagePref] = resolvedLanguage.tag
             prefs[readerTextSizePref] = resolvedTextSize.storageKey
             prefs[weeklyCookieTargetPref] = resolvedWeeklyTarget.cookies

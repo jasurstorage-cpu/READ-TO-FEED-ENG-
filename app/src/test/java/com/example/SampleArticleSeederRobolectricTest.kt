@@ -97,7 +97,7 @@ class SampleArticleSeederRobolectricTest {
         composeRule.onNodeWithText("0 days").assertIsDisplayed()
         composeRule.onNodeWithText("Ready to start").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithTag("calendar_day_active_$todayEpochDay", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
-        composeRule.onNodeWithText("천천히 읽기와 깊은 사고의 힘").assertIsDisplayed()
+        composeRule.onNodeWithText("Slow Reading in a Fast-Scrolling World").assertIsDisplayed()
 
         // 2. Filtering calendar to today still displays Sample article
         composeRule.onNodeWithTag("calendar_day_$todayEpochDay").performScrollTo().performClick()

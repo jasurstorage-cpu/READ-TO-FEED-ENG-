@@ -97,9 +97,15 @@ class ReaderQuizSheetRobolectricTest {
                 .fetchSemanticsNodes().isEmpty()
         )
 
-        // Expand sheet
+        // Expand sheet and wait for layout settlement
         composeRule.onNodeWithTag("quiz_sheet_handle").performClick()
-        composeRule.waitForIdle()
+        composeRule.waitUntil(2_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(50L, TimeUnit.MILLISECONDS)
+            val cNodes = composeRule.onAllNodesWithTag("quiz_question_counter", useUnmergedTree = true).fetchSemanticsNodes()
+            val pNodes = composeRule.onAllNodesWithTag("quiz_prev_btn").fetchSemanticsNodes()
+            cNodes.isNotEmpty() && pNodes.isNotEmpty() &&
+                pNodes.first().boundsInRoot.top >= cNodes.first().boundsInRoot.bottom
+        }
 
         // Verify Prev and Next are below the counter and >= 48.dp touch targets
         val counterBounds = composeRule.onNodeWithTag("quiz_question_counter", useUnmergedTree = true)
@@ -116,7 +122,10 @@ class ReaderQuizSheetRobolectricTest {
 
         // Reactive counter updates on Next / Prev without duplication
         nextNode.performClick()
-        composeRule.waitForIdle()
+        composeRule.waitUntil(2_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(50L, TimeUnit.MILLISECONDS)
+            composeRule.onAllNodesWithText("Question 2 of 10", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("quiz_question_counter", useUnmergedTree = true)
             .assertTextEquals("Question 2 of 10")
         assertTrue(
@@ -125,7 +134,10 @@ class ReaderQuizSheetRobolectricTest {
         )
 
         prevNode.performClick()
-        composeRule.waitForIdle()
+        composeRule.waitUntil(2_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(50L, TimeUnit.MILLISECONDS)
+            composeRule.onAllNodesWithText("Question 1 of 10", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("quiz_question_counter", useUnmergedTree = true)
             .assertTextEquals("Question 1 of 10")
     }

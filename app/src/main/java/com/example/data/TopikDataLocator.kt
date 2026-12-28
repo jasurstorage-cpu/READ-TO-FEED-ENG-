@@ -141,7 +141,8 @@ object TopikDataLocator {
                         readingId = reading.id,
                         articleTitle = reading.title.ifBlank { reading.topic }
                     )
-                }
+                },
+                flashcardDao = db.flashcardDao()
             ).also { readingRepository = it }
         }
     }

@@ -88,9 +88,10 @@ fun ExamSessionScreen(
     val palette = rememberExamPalette()
     val isRussian = LocalAppLanguage.current == AppLanguage.RUSSIAN
 
-    LaunchedEffect(viewModel, onExamSubmitted) {
-        viewModel.onAutoTimeExpired = {
-            viewModel.submitExam(onExamSubmitted)
+    val currentOnExamSubmitted by androidx.compose.runtime.rememberUpdatedState(onExamSubmitted)
+    LaunchedEffect(viewModel) {
+        viewModel.submittedAttempt.collect { attempt ->
+            currentOnExamSubmitted(attempt)
         }
     }
 
@@ -420,7 +421,7 @@ private fun ExamSessionContent(
                         )
                     }
                     ExamMetaChip(
-                        text = "${group?.pointsPerQuestion ?: 2}점",
+                        text = "${group?.pointsPerQuestion ?: 2} pts",
                         palette = palette
                     )
                 }

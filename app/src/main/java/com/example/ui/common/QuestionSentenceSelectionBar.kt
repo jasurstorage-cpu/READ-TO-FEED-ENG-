@@ -63,10 +63,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
-import com.example.ui.reader.expandToCodePoint
+import com.example.ui.reader.expandToWord
 import com.example.ui.reader.normalizeCharRange
 import com.example.ui.reader.resolveCharIndexAtPosition
 import com.example.ui.reader.resolveDragFocusIndex
+import java.util.Locale
 import com.example.ui.theme.EditorialEaseOut
 import com.example.ui.theme.LocalReducedMotion
 import com.example.ui.theme.ReedButton
@@ -79,8 +80,36 @@ import com.example.ui.theme.ReedText
 import com.example.ui.theme.ReedTheme
 import kotlin.math.roundToInt
 
-private val EXAM_MARKER_MASK_REGEX = Regex("""\[\s*[㉠-㉣㉮-㉯가나다라]\s*]|\(\s*[가나다라]\s*\)|[㉠㉡㉢㉣㉮㉯①②③④⑤]""")
-private val HANGUL_SPAN_REGEX = Regex("""[가-힣]+""")
+private val EXAM_MARKER_MASK_REGEX = Regex(
+    """\[\s*(?:[㉠-㉣㉮-㉯가나다라1-4AB])\s*]|\(\s*(?:[가나다라A-D1-4])\s*\)|[㉠㉡㉢㉣㉮㉯①②③④⑤]"""
+)
+private val ENGLISH_WORD_SPAN_REGEX = Regex("""[A-Za-z]+(?:['’\-][A-Za-z]+)*""")
+
+private fun isWordConnector(ch: Char): Boolean = ch == '\'' || ch == '’' || ch == '-'
+
+private fun isWordBoundaryMatch(text: String, start: Int, endExclusive: Int): Boolean {
+    val leftOk = if (start <= 0) {
+        true
+    } else {
+        val prev = text[start - 1]
+        when {
+            prev.isLetterOrDigit() -> false
+            isWordConnector(prev) && start >= 2 && text[start - 2].isLetterOrDigit() -> false
+            else -> true
+        }
+    }
+    val rightOk = if (endExclusive >= text.length) {
+        true
+    } else {
+        val next = text[endExclusive]
+        when {
+            next.isLetterOrDigit() -> false
+            isWordConnector(next) && endExclusive + 1 < text.length && text[endExclusive + 1].isLetterOrDigit() -> false
+            else -> true
+        }
+    }
+    return leftOk && rightOk
+}
 
 /**
  * Applies a subtle highlight + underline to already-saved vocabulary words or phrases
@@ -97,12 +126,13 @@ fun annotateSavedWords(
         .asSequence()
         .map { it.trim() }
         .filter { it.isNotEmpty() }
-        .distinct()
+        .distinctBy { it.lowercase(Locale.ROOT) }
         .sortedByDescending { it.length }
         .toList()
     if (sortedWords.isEmpty()) return parsed
 
     val plain = parsed.text
+    val covered = BooleanArray(plain.length)
     val style = SpanStyle(
         background = highlightBg,
         color = highlightFg,
@@ -112,11 +142,18 @@ fun annotateSavedWords(
     val result = buildAnnotatedString {
         append(parsed)
         sortedWords.forEach { phrase ->
-            var startIndex = plain.indexOf(phrase)
+            var startIndex = plain.indexOf(phrase, startIndex = 0, ignoreCase = true)
             while (startIndex >= 0) {
-                addStyle(style, startIndex, startIndex + phrase.length)
-                hasAnyMatch = true
-                startIndex = plain.indexOf(phrase, startIndex + phrase.length)
+                val endExclusive = startIndex + phrase.length
+                val overlaps = (startIndex until endExclusive).any { covered[it] }
+                if (!overlaps && isWordBoundaryMatch(plain, startIndex, endExclusive)) {
+                    addStyle(style, startIndex, endExclusive)
+                    for (idx in startIndex until endExclusive) {
+                        covered[idx] = true
+                    }
+                    hasAnyMatch = true
+                }
+                startIndex = plain.indexOf(phrase, startIndex = endExclusive, ignoreCase = true)
             }
         }
     }
@@ -125,8 +162,8 @@ fun annotateSavedWords(
 
 /**
  * Returns a clean initial word range inside a question stem or option sentence
- * (skipping exam position markers like `[ ㉮ ]`, `(가)`, `㉠`) so drag handles are
- * immediately ready for single-tap saving or quick multi-word adjustment.
+ * (skipping exam position markers like `[ A ]`, `[ 1 ]`, `(A)`, `[ ㉮ ]`, `(가)`, `㉠`)
+ * so drag handles are immediately ready for single-tap saving or quick multi-word adjustment.
  */
 fun findInitialQuestionSelectionRange(sentence: String): IntRange? {
     if (sentence.isBlank()) return null
@@ -140,13 +177,13 @@ fun findInitialQuestionSelectionRange(sentence: String): IntRange? {
     }
     val maskedText = String(masked)
 
-    val multiHangul = HANGUL_SPAN_REGEX.findAll(maskedText).firstOrNull { it.value.length >= 2 }
-    if (multiHangul != null) {
-        return normalizeCharRange(sentence, multiHangul.range.first, multiHangul.range.last)
+    val multiCharEnglish = ENGLISH_WORD_SPAN_REGEX.findAll(maskedText).firstOrNull { it.value.length >= 2 }
+    if (multiCharEnglish != null) {
+        return normalizeCharRange(sentence, multiCharEnglish.range.first, multiCharEnglish.range.last)
     }
-    val singleHangul = HANGUL_SPAN_REGEX.find(maskedText)
-    if (singleHangul != null) {
-        return normalizeCharRange(sentence, singleHangul.range.first, singleHangul.range.last)
+    val singleEnglish = ENGLISH_WORD_SPAN_REGEX.find(maskedText)
+    if (singleEnglish != null) {
+        return normalizeCharRange(sentence, singleEnglish.range.first, singleEnglish.range.last)
     }
     val firstNonSpace = maskedText.indexOfFirst { !it.isWhitespace() }
     if (firstNonSpace >= 0) {
@@ -499,7 +536,7 @@ fun QuestionSentenceSelectionBar(
                                                 // Immediate horizontal drag selects any exact phrase cleanly.
                                                 val anchor = resolveCharIndexAtPosition(layout, cleanText, down.position)
                                                     ?: return@awaitEachGesture
-                                                var lastReported = expandToCodePoint(cleanText, anchor)
+                                                var lastReported = expandToWord(cleanText, anchor)
                                                     ?: return@awaitEachGesture
                                                 activeRange = lastReported
                                                 while (true) {
@@ -529,7 +566,7 @@ fun QuestionSentenceSelectionBar(
                                                         released.consume()
                                                         activeRange = null
                                                     } else {
-                                                        val tappedRange = expandToCodePoint(cleanText, charIdx)
+                                                        val tappedRange = expandToWord(cleanText, charIdx)
                                                         released.consume()
                                                         if (tappedRange == null) {
                                                             activeRange = null
@@ -555,7 +592,7 @@ fun QuestionSentenceSelectionBar(
                                             // Long-press drag selection inside sentence.
                                             val anchor = resolveCharIndexAtPosition(layout, cleanText, down.position)
                                                 ?: return@awaitEachGesture
-                                            var lastReported = expandToCodePoint(cleanText, anchor)
+                                            var lastReported = expandToWord(cleanText, anchor)
                                                 ?: return@awaitEachGesture
                                             activeRange = lastReported
                                             while (true) {

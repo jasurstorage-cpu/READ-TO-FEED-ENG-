@@ -343,7 +343,7 @@ fun LeaderboardAvatarBadge(
             val glyphFontSize = with(LocalDensity.current) { (size * glyphFactor).toSp() }
             @Suppress("DEPRECATION")
             BasicText(
-                text = "독서",
+                text = "EN",
                 style = TextStyle(
                     color = LeaderboardEmblemInk,
                     fontSize = glyphFontSize,

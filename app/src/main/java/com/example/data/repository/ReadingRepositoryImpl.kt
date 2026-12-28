@@ -1,10 +1,15 @@
 package com.example.data.repository
 
+import android.util.Log
+import com.example.data.SharedJsonProvider
+import com.example.data.local.dao.FlashcardDao
 import com.example.data.local.dao.QuestionDao
 import com.example.data.local.dao.ReadingDao
 import com.example.data.local.dao.StudyStatsDao
 import com.example.data.local.dao.UserProgressDao
 import com.example.data.local.dao.VocabularyDao
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import com.example.data.local.entity.QuestionEntity
 import com.example.data.local.entity.ReadingEntity
 import com.example.data.local.entity.UserProgressEntity
@@ -43,7 +48,8 @@ class ReadingRepositoryImpl(
     private val studyStatsDao: StudyStatsDao? = null,
     private val runInTransaction: suspend (suspend () -> Unit) -> Unit = { block -> block() },
     private val onStudyStatsUpdated: (() -> Unit)? = null,
-    private val onReadingGenerated: (suspend (Reading) -> Unit)? = null
+    private val onReadingGenerated: (suspend (Reading) -> Unit)? = null,
+    private val flashcardDao: FlashcardDao? = null
 ) : ReadingRepository {
 
     @Volatile
@@ -497,10 +503,38 @@ class ReadingRepositoryImpl(
     }
 
     override suspend fun deleteReading(readingId: String, deleteLinkedWords: Boolean) {
-        readingDao.deleteReadingWithOptions(
-            id = readingId,
-            deleteLinkedWords = deleteLinkedWords
-        )
+        val cleanId = readingId.trim()
+        runInTransaction {
+            readingDao.deleteReadingWithOptions(
+                id = readingId,
+                deleteLinkedWords = deleteLinkedWords
+            )
+            if (deleteLinkedWords && flashcardDao != null && cleanId.isNotEmpty()) {
+                val json = SharedJsonProvider.json
+                val listSerializer = ListSerializer(String.serializer())
+                val now = System.currentTimeMillis()
+                val allCards = flashcardDao.getAllOnce()
+                for (card in allCards) {
+                    if (!card.sourceArticleIdsJson.contains(cleanId)) continue
+                    val ids = try {
+                        json.decodeFromString(listSerializer, card.sourceArticleIdsJson)
+                    } catch (e: Exception) {
+                        Log.w("ReadingRepositoryImpl", "Skipping malformed sourceArticleIdsJson for card ${card.id}", e)
+                        continue
+                    }
+                    val pruned = ids.filter { it.trim() != cleanId }
+                    if (pruned.size != ids.size) {
+                        flashcardDao.updateFlashcard(
+                            card.copy(
+                                sourceArticleIdsJson = json.encodeToString(listSerializer, pruned.distinct()),
+                                seenCount = pruned.size.coerceAtLeast(1),
+                                updatedAtEpochMs = now
+                            )
+                        )
+                    }
+                }
+            }
+        }
         removeCachedReading(readingId)
     }
 

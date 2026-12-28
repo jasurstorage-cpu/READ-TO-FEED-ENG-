@@ -467,11 +467,12 @@ class SavedVocabularyViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val allWords = vocabularyRepository.getVocabulary().first()
             val current = allWords.firstOrNull { it.id == vocabId }
+            val normalizedWord = FlashcardNormalizer.normalize(trimmedWord)
             val duplicate = if (!current?.sourceReadingId.isNullOrBlank()) {
                 allWords.firstOrNull { existing ->
                     existing.id != vocabId &&
                         existing.sourceReadingId == current?.sourceReadingId &&
-                        existing.word.trim() == trimmedWord
+                        FlashcardNormalizer.normalize(existing.word) == normalizedWord
                 }
             } else {
                 null

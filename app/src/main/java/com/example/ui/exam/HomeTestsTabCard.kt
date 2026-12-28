@@ -107,9 +107,8 @@ fun ArchivalExamBookletCard(
     val trackColor = if (isDark) Color(0xFF332E28) else Color(0xFFDFD5C5)
     val fillGold = Color(0xFFB99455)
 
-    val shortNumberTitle = remember(entry.titleKo) {
-        val match = Regex("제\\d+회").find(entry.titleKo)
-        match?.value ?: entry.titleKo.replace("TOPIK II 읽기", "").trim().ifBlank { entry.titleKo }
+    val shortNumberTitle = remember(entry.titleKo, entry.subtitleEn) {
+        entry.titleKo.ifBlank { entry.subtitleEn.ifBlank { "Practice Test" } }
     }
 
     val totalQuestions = entry.questionCount.coerceAtLeast(1)

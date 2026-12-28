@@ -29,13 +29,13 @@ object ChangelogData {
                 "New Cookie Economy: earn cookies for quiz accuracy, exam pace, and reviewing mistakes—plus 3-article weekly stamps, Rabbit Level Gates, and Golden Carrots.",
                 "Two Themes: Festive Crisp Cream (monochrome icon accents) and Winter Night Warm Charcoal (snow & snowdrift).",
                 "Smarter 2-Agent AI: multi-model fallback, dictionary base-form word translation, and offline review recovery in History.",
-                "Vocabulary editing (Korean & translation), S/M/L text size, 2-column Anki CSV export, and Merge JSON backup."
+                "Vocabulary editing (English & translation), S/M/L text size, 2-column Anki CSV export, and Merge JSON backup."
             ),
             bulletsRu = listOf(
                 "Новая экономика печенек: награды за точность, темп и разбор ошибок, недельный штемпель за 3 статьи, уровневые гейты кролика и Золотые морковки.",
                 "Две темы: светлая Crisp Cream с монохромным декором и ночная Warm Charcoal со снегом и сугробом.",
                 "Умные 2 агента: авто-переключение моделей, начальные формы слов в словаре и дозагрузка разбора из Истории.",
-                "Редактирование словаря (корейский и перевод), размер текста S/M/L, экспорт в 2-колоночный CSV и Merge-бэкап."
+                "Редактирование словаря (английский и перевод), размер текста S/M/L, экспорт в 2-колоночный CSV и Merge-бэкап."
             )
         )
     )

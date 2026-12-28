@@ -10,6 +10,7 @@ import com.example.domain.model.Reading
 import com.example.domain.model.TranslationStatus
 import com.example.domain.model.Vocabulary
 import com.example.data.repository.FlashcardRepository
+import com.example.domain.flashcards.FlashcardNormalizer
 import com.example.domain.repository.ReadingRepository
 import com.example.domain.repository.VocabularyFilter
 import com.example.domain.repository.VocabularyRepository
@@ -191,7 +192,7 @@ class ReaderViewModel(
 
     val savedWordsForArticle: StateFlow<Set<String>> = vocabularyRepository
         ?.getVocabulary(VocabularyFilter(sourceReadingId = readingId))
-        ?.map { list -> list.map { it.word.trim() }.filter { it.isNotEmpty() }.toSet() }
+        ?.map { list -> list.map { FlashcardNormalizer.normalize(it.word) }.filter { it.isNotEmpty() }.toSet() }
         ?.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),

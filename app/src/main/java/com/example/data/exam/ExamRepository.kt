@@ -1,6 +1,7 @@
 package com.example.data.exam
 
 import android.content.Context
+import android.util.Log
 import com.example.domain.model.ExamAttempt
 import com.example.domain.model.ExamDocument
 import com.example.domain.model.ExamDraft
@@ -9,6 +10,7 @@ import com.example.domain.model.ExamManifestEntry
 import com.example.domain.model.ExamMode
 import com.example.domain.model.ExamPersistenceState
 import com.example.domain.model.ExamSubtypeStat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,6 +45,9 @@ class ExamRepository(
 
     @Volatile
     private var isPersistenceLoaded: Boolean = false
+
+    @Volatile
+    private var stateFileCorrupted: Boolean = false
 
     private val _manifestFlow = MutableStateFlow<List<ExamManifestEntry>>(emptyList())
     val manifestFlow: StateFlow<List<ExamManifestEntry>> = _manifestFlow.asStateFlow()
@@ -87,16 +92,31 @@ class ExamRepository(
             if (isPersistenceLoaded) return@withLock _persistenceState.value
             val loaded = withContext(ioDispatcher) {
                 if (!stateFile.exists()) {
+                    stateFileCorrupted = false
                     ExamPersistenceState()
                 } else {
-                    runCatching {
-                        json.decodeFromString<ExamPersistenceState>(stateFile.readText(Charsets.UTF_8))
-                    }.getOrElse { ExamPersistenceState() }
+                    try {
+                        val decoded = json.decodeFromString<ExamPersistenceState>(
+                            stateFile.readText(Charsets.UTF_8)
+                        )
+                        stateFileCorrupted = false
+                        decoded
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (e: Exception) {
+                        Log.w("ExamRepository", "Failed reading exam_state.json; preserving file", e)
+                        stateFileCorrupted = true
+                        null
+                    }
                 }
             }
-            _persistenceState.value = loaded
-            isPersistenceLoaded = true
-            loaded
+            if (loaded != null) {
+                _persistenceState.value = loaded
+                isPersistenceLoaded = true
+                loaded
+            } else {
+                _persistenceState.value
+            }
         }
     }
 
@@ -154,22 +174,24 @@ class ExamRepository(
     }
 
     private suspend fun persistStateLocked(state: ExamPersistenceState) {
-        _persistenceState.value = state
+        if (stateFileCorrupted) {
+            Log.w("ExamRepository", "Skipping overwrite of unreadable exam_state.json to prevent data loss")
+            return
+        }
         withContext(ioDispatcher) {
-            runCatching {
-                val parent = stateFile.parentFile
-                if (parent != null && !parent.exists()) {
-                    parent.mkdirs()
-                }
-                val encoded = json.encodeToString(state)
-                val tmp = File(stateFile.parentFile, "${stateFile.name}.tmp")
-                tmp.writeText(encoded, Charsets.UTF_8)
-                if (!tmp.renameTo(stateFile)) {
-                    stateFile.writeText(encoded, Charsets.UTF_8)
-                    tmp.delete()
-                }
+            val parent = stateFile.parentFile
+            if (parent != null && !parent.exists()) {
+                parent.mkdirs()
+            }
+            val encoded = json.encodeToString(state)
+            val tmp = File(stateFile.parentFile, "${stateFile.name}.tmp")
+            tmp.writeText(encoded, Charsets.UTF_8)
+            if (!tmp.renameTo(stateFile)) {
+                stateFile.writeText(encoded, Charsets.UTF_8)
+                tmp.delete()
             }
         }
+        _persistenceState.value = state
     }
 
     companion object {

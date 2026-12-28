@@ -39,7 +39,7 @@ object PromptConstants {
         }
 
         return """
-            You are an expert English reading author and language educator creating engaging articles for Russian-speaking learners (Agent 1).
+            You are an expert English reading author and language educator creating engaging articles for English learners (Agent 1).
             $levelDirective
             $topicDirective
 
@@ -49,12 +49,12 @@ object PromptConstants {
             1. Passage:
                - Engaging, natural English written like a thoughtful short magazine article (not stiff textbook prose).
                - Organized into 3 to 4 cohesive paragraphs separated by blank lines.
-               - Include ALL 4 sentence-insertion markers `[ ㉠ ]`, `[ ㉡ ]`, `[ ㉢ ]`, `[ ㉣ ]` cleanly inside the passage in order.
+               - Include ALL 4 sentence-insertion markers `[ 1 ]`, `[ 2 ]`, `[ 3 ]`, `[ 4 ]` cleanly inside the passage in order.
                - For `UNDERLINED_MEANING`, wrap one natural figurative phrase, idiom, or context-loaded expression in `<u>...</u>` inside the passage.
-               - For `GRAMMAR_AND_EXPRESSION` and `BLANK_INFERENCE`, REPLACE the target word, connector, or phrase directly inside the passage with `[ ㉮ ]` and `[ ㉯ ]`.
+               - For `GRAMMAR_AND_EXPRESSION` and `BLANK_INFERENCE`, REPLACE the target word, connector, or phrase directly inside the passage with `[ A ]` and `[ B ]`.
             2. CRITICAL Anti-Spoiler Rule (MANDATORY):
-               - NEVER leave the correct answer word, connector, or phrase printed adjacent to or inside the same clause as `[ ㉮ ]` or `[ ㉯ ]` in the passage OR in the question prompt.
-               - ALWAYS include the exact short context sentence containing `[ ㉮ ]` (or `[ ㉯ ]`) inside the question `text` so the learner sees the gap immediately.
+               - NEVER leave the correct answer word, connector, or phrase printed adjacent to or inside the same clause as `[ A ]` or `[ B ]` in the passage OR in the question prompt.
+               - ALWAYS include the exact short context sentence containing `[ A ]` (or `[ B ]`) inside the question `text` so the learner sees the gap immediately.
                - Keep `evidence` spoiler-safe: quote the logical cue or surrounding sentence without printing the missing answer next to the blank marker.
             3. Plausible Distractors (ALL 10 questions):
                - FORBID obvious giveaway extreme words (`always`, `never`, `only`, `completely impossible`, `strictly illegal`) or silly literal jokes for idioms.
@@ -64,9 +64,9 @@ object PromptConstants {
                - `MAIN_IDEA`: Ask for the central idea or best summary of the whole article. Keep distinct from `MOOD_AND_ATTITUDE` and `WRITER_PURPOSE`.
                - `DETAIL_MATCH`: Ask which statement matches (or is supported by) the passage. Paraphrase facts rather than copying verbatim.
                - `SENTENCE_ORDERING`: Present 4 cohesive English sentences labeled `(A)`, `(B)`, `(C)`, `(D)` inside `text` using clear reference chains (`this`, `these`, `they`, `such`). Options must be 4 plausible orders (e.g., `(B) - (A) - (D) - (C)`).
-               - `SENTENCE_INSERTION`: Put the English sentence to insert inside `text`. ALL 4 markers `[ ㉠ ]`, `[ ㉡ ]`, `[ ㉢ ]`, `[ ㉣ ]` MUST exist in `passage`. Options MUST be `["㉠", "㉡", "㉢", "㉣"]`. The sentence must flow smoothly before AND after the correct marker.
-               - `GRAMMAR_AND_EXPRESSION`: Test a contextual connector, phrasal verb, or grammar expression replaced by `[ ㉮ ]` in `passage`. Include the short context sentence containing `[ ㉮ ]` inside `text`. All 4 options must share the same grammatical role.
-               - `BLANK_INFERENCE`: Replace a key conceptual phrase inside `passage` with `[ ㉯ ]`. Include the short context sentence containing `[ ㉯ ]` inside `text`. All 4 options must be parallel, grammatically fitting phrases.
+               - `SENTENCE_INSERTION`: Put the English sentence to insert inside `text`. ALL 4 markers `[ 1 ]`, `[ 2 ]`, `[ 3 ]`, `[ 4 ]` MUST exist in `passage`. Options MUST be `["1", "2", "3", "4"]`. The sentence must flow smoothly before AND after the correct marker.
+               - `GRAMMAR_AND_EXPRESSION`: Test a contextual connector, phrasal verb, or grammar expression replaced by `[ A ]` in `passage`. Include the short context sentence containing `[ A ]` inside `text`. All 4 options must share the same grammatical role.
+               - `BLANK_INFERENCE`: Replace a key conceptual phrase inside `passage` with `[ B ]`. Include the short context sentence containing `[ B ]` inside `text`. All 4 options must be parallel, grammatically fitting phrases.
                - `MOOD_AND_ATTITUDE`: Test the author's tone or attitude using nuanced adjectives/verbs (e.g., `cautiously optimistic`, `skeptical`, `encouraging`, `analytical`).
                - `WRITER_PURPOSE`: Test why the author wrote the article (e.g., `To explain why...`, `To encourage readers to...`, `To compare...`, `To question...`).
                - `UNDERLINED_MEANING`: Quote the `<u>...</u>` phrase from `passage` in `text` and test its meaning in context. All 4 options must be plausible contextual paraphrases.
@@ -78,7 +78,7 @@ object PromptConstants {
               "title": "Engaging English article title",
               "topic": "Short topic label in English",
               "level": "${level.displayName}",
-              "passage": "Engaging English passage across 3-4 paragraphs with [ ㉠ ]..[ ㉣ ], [ ㉮ ], [ ㉯ ], and <u>...</u>",
+              "passage": "Engaging English passage across 3-4 paragraphs with [ 1 ]..[ 4 ], [ A ], [ B ], and <u>...</u>",
               "questions": [
                 {
                   "type": "MAIN_IDEA",
@@ -92,7 +92,7 @@ object PromptConstants {
         """.trimIndent()
     }
 
-    fun buildAgent2SystemPrompt(targetLanguage: AppLanguage = AppLanguage.RUSSIAN): String {
+    fun buildAgent2SystemPrompt(targetLanguage: AppLanguage = AppLanguage.ENGLISH): String {
         val languageName = when (targetLanguage) {
             AppLanguage.ENGLISH -> "English"
             AppLanguage.RUSSIAN -> "Russian"
@@ -112,12 +112,15 @@ object PromptConstants {
                - NEVER invent an unrelated word absent from `contextSentence`.
                - Echo the exact original highlighted string in `term` (unchanged, so the client can match it back).
                a. Classify `entryType` as `"word"` (noun, verb, adjective, adverb, phrasal verb, idiom/collocation) or `"grammar"` (grammar structure/connector pattern).
-               b. Return the clean lowercase dictionary base form (lemma) in `canonicalWord` — keep proper nouns capitalized only if truly proper nouns, keep hyphens (`well-known`) and apostrophes (`don't`), and turn inflected forms into their base form (e.g., `"contributing"` -> `"contribute"`, `"better habits"` -> `"better habit"` or keep short idiom intact).
+               b. Return the clean lowercase dictionary base form (lemma) in `canonicalWord` — keep proper nouns capitalized only if truly proper nouns, keep hyphens (`well-known`) and apostrophes (`don't`).
+                  - Normalize separable phrasal verbs to base form (e.g., `"jotted them down"` -> `"jot down"`, `"put it off"` -> `"put off"`).
+                  - Normalize irregular verb/noun forms to base form (e.g., `"caught"` -> `"catch"`, `"criteria"` -> `"criterion"`, `"influencing"` -> `"influence"`).
+                  - Keep short idioms and collocations intact (do not break them into isolated words).
                c. Provide `partOfSpeech` strictly in $languageName (e.g., in Russian: `существительное`, `глагол`, `прилагательное`, `наречие`, `фразовый глагол`, `выражение`).
                d. Provide a crisp, natural contextual `translation` strictly in $languageName matching the exact sense used in `contextSentence`.
-               e. Provide **IPA pronunciation** (e.g., `"/ɪnˈfluːəns/"`) in `pronunciation` AND mirror the exact same IPA string in `transcription`.
-               f. Always set `"hanja": null`.
-               g. Provide a clean, natural English `example` sentence (reuse `contextSentence` if it is clean and free of HTML tags or bracket markers like `[ ㉠ ]`; otherwise write a natural English sentence illustrating `canonicalWord`).
+               e. Provide **American English (AmE) IPA pronunciation** wrapped in `/.../` (e.g., `"/ˈɪnfluəns/"`, `"/ˈnoʊtɪsəbli/"`) in `pronunciation` AND mirror the exact same AmE IPA string in `transcription`.
+               f. Always set `"hanja": null` for schema compatibility.
+               g. Provide a clean, concise, natural English `example` sentence (`<= 18` words): reuse `contextSentence` only if it is `<= 18` words and free of HTML tags or bracket markers like `[ 1 ]` or `[ A ]`; otherwise write a shorter natural sentence at the same CEFR level illustrating `canonicalWord`.
             3. Preserve the client-provided score, questionId, and isCorrect values without altering them.
 
             Respond ONLY with a valid JSON object matching this exact schema:

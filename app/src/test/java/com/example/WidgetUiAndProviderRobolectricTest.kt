@@ -120,8 +120,8 @@ class WidgetUiAndProviderRobolectricTest {
         assertEquals("91/150", doneModelEn.compactCookiesLabel)
         assertEquals(60, doneModelEn.weeklyProgressPercent)
         assertEquals("Read", doneModelEn.readButtonLabel)
-        assertEquals("READ TO FEED · 독서", doneModelEn.ticketBrandHeaderLabel)
-        assertEquals("읽\n기", doneModelEn.ticketSealText)
+        assertEquals("READ TO FEED · EN", doneModelEn.ticketBrandHeaderLabel)
+        assertEquals("E\nN", doneModelEn.ticketSealText)
         assertEquals("STAGE 3", doneModelEn.ticketStageLabel)
         assertEquals("Read →", doneModelEn.ticketReadCtaLabel)
         assertEquals("STG 03 // 140", doneModelEn.ticketIndexLabel)
@@ -173,7 +173,7 @@ class WidgetUiAndProviderRobolectricTest {
         val darkView = ReadToFeedWidgetUpdater.buildWideRemoteViews(appContext, darkModel)
             .apply(appContext, FrameLayout(appContext))
         assertEquals(
-            "READ TO FEED · 독서",
+            "READ TO FEED · EN",
             darkView.findViewById<TextView>(R.id.widget_wide_header).text.toString()
         )
         assertEquals(
@@ -181,7 +181,7 @@ class WidgetUiAndProviderRobolectricTest {
             darkView.findViewById<TextView>(R.id.widget_wide_stage_badge).text.toString()
         )
         assertEquals(
-            "읽\n기",
+            "E\nN",
             darkView.findViewById<TextView>(R.id.widget_wide_seal).text.toString()
         )
         assertEquals(

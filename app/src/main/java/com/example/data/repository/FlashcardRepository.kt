@@ -44,7 +44,7 @@ class FlashcardRepository(
     private val exampleListSerializer = ListSerializer(FlashcardExample.serializer())
 
     /**
-     * Seeds 6 realistic Korean TOPIK II cards only when the `flashcards` table is completely empty,
+     * Seeds 6 realistic English B1/B2 cards only when the `flashcards` table is completely empty,
      * so Part 1/Part 2 users immediately have a rich Room-backed review session.
      */
     suspend fun ensureSeededIfEmpty(nowEpochMs: Long = System.currentTimeMillis()) {
@@ -309,6 +309,122 @@ class FlashcardRepository(
                 addedNewExample = newExample != null,
                 distinctArticleCount = articleIds.size
             )
+        }
+    }
+
+    /**
+     * Propagates Agent 2 post-session enrichment (canonical form, translation, IPA, and example)
+     * to any existing flashcard matching [originalWord] or [canonicalWord] linked to [articleId]
+     * (or still missing translations). Never overwrites a non-blank saved contextSentence with an
+     * empty or blank Agent 2 example, and avoids unique-key conflicts when renaming to a lemma.
+     */
+    suspend fun enrichFromAgent2(
+        originalWord: String,
+        canonicalWord: String,
+        meaningRu: String = "",
+        meaningEn: String = "",
+        pronunciation: String? = null,
+        exampleKo: String = "",
+        exampleRu: String = "",
+        exampleEn: String = "",
+        articleId: String = "",
+        nowEpochMs: Long = System.currentTimeMillis()
+    ) {
+        val origNorm = FlashcardNormalizer.normalize(originalWord)
+        val canonClean = canonicalWord.trim()
+        val canonNorm = FlashcardNormalizer.normalize(canonClean)
+        if (origNorm.isBlank() && canonNorm.isBlank()) return
+
+        val cleanArticleId = articleId.trim()
+        val cleanMeaningRu = meaningRu.trim()
+        val cleanMeaningEn = meaningEn.trim()
+        val cleanPron = pronunciation?.trim()?.takeIf { it.isNotBlank() }
+        val cleanExampleKo = exampleKo.trim()
+        val cleanExampleRu = exampleRu.trim()
+        val cleanExampleEn = exampleEn.trim()
+
+        database.withTransaction {
+            val existing = (origNorm.takeIf { it.isNotBlank() }?.let { flashcardDao.getByNormalizedKey(it) })
+                ?: (canonNorm.takeIf { it.isNotBlank() }?.let { flashcardDao.getByNormalizedKey(it) })
+                ?: return@withTransaction
+
+            val decodedArticleIds = decodeArticleIdsChecked(existing.sourceArticleIdsJson)
+            val isLinkedToArticle = cleanArticleId.isBlank() ||
+                decodedArticleIds.parseFailed ||
+                cleanArticleId in decodedArticleIds.items
+            val isMissingMeaning = existing.meaningRu.isBlank() && existing.meaningEn.isBlank()
+            if (!isLinkedToArticle && !isMissingMeaning) return@withTransaction
+
+            val canRenameToCanonical = canonClean.isNotBlank() &&
+                canonNorm.isNotBlank() &&
+                canonNorm != existing.normalizedKey &&
+                flashcardDao.getByNormalizedKey(canonNorm) == null
+
+            val nextHeadword = if (canRenameToCanonical) canonClean else existing.headword
+            val nextNormKey = if (canRenameToCanonical) canonNorm else existing.normalizedKey
+            val nextMeaningRu = cleanMeaningRu.ifBlank { existing.meaningRu }
+            val nextMeaningEn = cleanMeaningEn.ifBlank { existing.meaningEn }
+            val nextPron = cleanPron ?: existing.pronunciation?.takeIf { it.isNotBlank() }
+
+            val decodedExamples = decodeExamplesChecked(existing.examplesJson)
+            val nextExamplesJson = if (decodedExamples.parseFailed || cleanExampleKo.isBlank()) {
+                existing.examplesJson
+            } else {
+                val examples = decodedExamples.items.toMutableList()
+                val articleMatchIdx = if (cleanArticleId.isNotBlank()) {
+                    examples.indexOfFirst { it.articleId.trim() == cleanArticleId }
+                } else {
+                    -1
+                }
+                val normIncoming = FlashcardNormalizer.normalizeExampleSentence(cleanExampleKo)
+                val exactMatchIdx = examples.indexOfFirst {
+                    FlashcardNormalizer.normalizeExampleSentence(it.ko) == normIncoming
+                }
+                when {
+                    exactMatchIdx >= 0 -> {
+                        val oldEx = examples[exactMatchIdx]
+                        examples[exactMatchIdx] = oldEx.copy(
+                            ko = oldEx.ko.ifBlank { cleanExampleKo },
+                            ru = cleanExampleRu.ifBlank { oldEx.ru },
+                            en = cleanExampleEn.ifBlank { oldEx.en },
+                            articleId = oldEx.articleId.ifBlank { cleanArticleId }
+                        )
+                    }
+                    articleMatchIdx >= 0 -> {
+                        // Never overwrite a non-blank saved contextSentence with a blank Agent 2 example.
+                        val oldEx = examples[articleMatchIdx]
+                        examples[articleMatchIdx] = oldEx.copy(
+                            ko = oldEx.ko.ifBlank { cleanExampleKo },
+                            ru = cleanExampleRu.ifBlank { oldEx.ru },
+                            en = cleanExampleEn.ifBlank { oldEx.en }
+                        )
+                    }
+                    else -> {
+                        examples.add(
+                            FlashcardExample(
+                                ko = cleanExampleKo,
+                                ru = cleanExampleRu,
+                                en = cleanExampleEn,
+                                articleId = cleanArticleId
+                            )
+                        )
+                    }
+                }
+                encodeExamples(examples)
+            }
+
+            val updated = existing.copy(
+                headword = nextHeadword,
+                normalizedKey = nextNormKey,
+                pronunciation = nextPron,
+                meaningRu = nextMeaningRu,
+                meaningEn = nextMeaningEn,
+                examplesJson = nextExamplesJson,
+                updatedAtEpochMs = nowEpochMs
+            )
+            if (updated != existing) {
+                flashcardDao.updateFlashcard(updated)
+            }
         }
     }
 
@@ -1027,7 +1143,7 @@ class FlashcardRepository(
             FlashcardEntity(
                 headword = "overcome",
                 normalizedKey = FlashcardNormalizer.normalize("overcome"),
-                pronunciation = "/ˌəʊvərˈkʌm/",
+                pronunciation = "/ˌoʊvərˈkʌm/",
                 hanja = null,
                 levelTag = "B1",
                 meaningRu = "преодолевать, справляться",

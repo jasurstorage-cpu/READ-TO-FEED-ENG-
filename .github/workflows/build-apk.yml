@@ -118,12 +118,12 @@ jobs:
 
       - name: Prepare APK release assets
         run: |
-          ARM64_FILENAME="ReadToFeed-b${{ github.run_number }}.apk"
+          ARM64_FILENAME="ReadToFeed-EN-b${{ github.run_number }}.apk"
           mkdir -p "${{ runner.temp }}/release-assets"
           cp app/build/outputs/apk/release/app-arm64-v8a-release.apk "${{ runner.temp }}/release-assets/$ARM64_FILENAME"
           if [ -f "app/build/outputs/apk/release/app-armeabi-v7a-release.apk" ]; then
             cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk \
-              "${{ runner.temp }}/release-assets/ReadToFeed-b${{ github.run_number }}-armeabi-v7a.apk"
+              "${{ runner.temp }}/release-assets/ReadToFeed-EN-b${{ github.run_number }}-armeabi-v7a.apk"
           fi
 
       - name: Publish APK to GitHub Releases
@@ -131,12 +131,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ARM64_FILENAME="ReadToFeed-b${{ github.run_number }}.apk"
+          ARM64_FILENAME="ReadToFeed-EN-b${{ github.run_number }}.apk"
           RELEASE_TAG="release-apk-build-${{ github.run_number }}-${{ github.run_attempt }}"
           RELEASE_TITLE="Release APK Build #${{ github.run_number }}"
           ASSETS=("${{ runner.temp }}/release-assets/$ARM64_FILENAME")
-          if [ -f "${{ runner.temp }}/release-assets/ReadToFeed-b${{ github.run_number }}-armeabi-v7a.apk" ]; then
-            ASSETS+=("${{ runner.temp }}/release-assets/ReadToFeed-b${{ github.run_number }}-armeabi-v7a.apk")
+          if [ -f "${{ runner.temp }}/release-assets/ReadToFeed-EN-b${{ github.run_number }}-armeabi-v7a.apk" ]; then
+            ASSETS+=("${{ runner.temp }}/release-assets/ReadToFeed-EN-b${{ github.run_number }}-armeabi-v7a.apk")
           fi
           gh release create "$RELEASE_TAG" \
             "${ASSETS[@]}" \
@@ -147,7 +147,7 @@ jobs:
 
       - name: Report APK result
         run: |
-          ARM64_FILENAME="ReadToFeed-b${{ github.run_number }}.apk"
+          ARM64_FILENAME="ReadToFeed-EN-b${{ github.run_number }}.apk"
           RELEASE_TAG="release-apk-build-${{ github.run_number }}-${{ github.run_attempt }}"
           DIRECT_URL="https://github.com/${{ github.repository }}/releases/download/${RELEASE_TAG}/${ARM64_FILENAME}"
           SIGNING_MODE=$( [ "${{ steps.keystore.outputs.use_release_signing }}" = "true" ] && echo "release keystore" || echo "debug keystore CI fallback" )

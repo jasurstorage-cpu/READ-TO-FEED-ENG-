@@ -37,7 +37,8 @@ import java.io.OutputStream
 import java.util.UUID
 
 data class RestoreOutcome(
-    val alreadyImported: Boolean
+    val alreadyImported: Boolean,
+    val unresolvedReviewLogCount: Int = 0
 )
 
 @Serializable
@@ -300,6 +301,7 @@ data class StudyStatsBackupDto(
 data class BackupPreferencesDto(
     val appTheme: String,
     val language: String,
+    val themeMode: String = "",
     val readerTextSize: String = "medium",
     val weeklyCookieTarget: Int = 150,
     val reducedMotion: Boolean? = null,
@@ -572,7 +574,7 @@ class BackupManager(
         nowMillis: Long = System.currentTimeMillis()
     ): Result<RestoreOutcome> =
         withContext(ioDispatcher) {
-            runCatching {
+            try {
                 validatePayload(payload)
                 val backupKey = payload.effectiveBackupKey()
                 val legacyAlreadyImported = dataStore.isBackupAlreadyImported(backupKey)
@@ -599,6 +601,7 @@ class BackupManager(
                 }
                 val qualifiedEntities = qualifiedDatesSet.map { QualifiedStudyDayEntity(date = it) }
 
+                var unresolvedReviewLogCount = 0
                 val alreadyImported = database.withTransaction {
                     val insertedBackupRow = database.studyStatsDao().insertImportedBackupIfAbsent(
                         ImportedBackupEntity(
@@ -712,11 +715,21 @@ class BackupManager(
                             for (logDto in payload.reviewLogs) {
                                 val normKey = logDto.cardNormalizedKey.trim()
                                     .ifEmpty { backupNormalizedKeyByOldId[logDto.cardId].orEmpty() }
-                                val mappedCardId = localIdByNormalizedKey[normKey] ?: continue
+                                val mappedCardId = localIdByNormalizedKey[normKey]
+                                if (mappedCardId == null) {
+                                    unresolvedReviewLogCount += 1
+                                    continue
+                                }
                                 val dedupKey = Triple(mappedCardId, logDto.reviewedAtEpochMs, logDto.rating)
                                 if (seenLogKeys.add(dedupKey)) {
                                     logsToInsert.add(logDto.toEntity(mappedCardId = mappedCardId))
                                 }
+                            }
+                            if (unresolvedReviewLogCount > 0) {
+                                android.util.Log.w(
+                                    "BackupManager",
+                                    "Restore encountered $unresolvedReviewLogCount unresolved review log(s) referencing missing flashcards"
+                                )
                             }
                             if (logsToInsert.isNotEmpty()) {
                                 flashcardDao.insertReviewLogsIgnore(logsToInsert)
@@ -735,7 +748,17 @@ class BackupManager(
                     dataStore.requestWidgetRefresh()
                 }
 
-                RestoreOutcome(alreadyImported = alreadyImported)
+                Result.success(
+                    RestoreOutcome(
+                        alreadyImported = alreadyImported,
+                        unresolvedReviewLogCount = unresolvedReviewLogCount
+                    )
+                )
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                android.util.Log.w("BackupManager", "Restore failed", t)
+                Result.failure(t)
             }
         }
 

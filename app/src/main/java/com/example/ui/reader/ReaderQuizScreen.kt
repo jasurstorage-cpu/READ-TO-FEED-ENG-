@@ -930,7 +930,7 @@ private fun TappableAnnotatedParagraph(
                                     released.consume()
                                     currentOnEmptyTap()
                                 } else {
-                                    val tappedRange = expandToCodePoint(paragraph, charIdx)
+                                    val tappedRange = expandToWord(paragraph, charIdx)
                                     if (tappedRange == null) {
                                         released.consume()
                                         currentOnEmptyTap()
@@ -963,7 +963,7 @@ private fun TappableAnnotatedParagraph(
                         // Long-press activated: allow arbitrary character-by-character drag selection
                         val anchor = resolveCharIndexAtPosition(layout, paragraph, down.position)
                             ?: return@awaitEachGesture
-                        var lastReported = expandToCodePoint(paragraph, anchor) ?: return@awaitEachGesture
+                        var lastReported = expandToWord(paragraph, anchor) ?: return@awaitEachGesture
                         currentOnRangeSelected(lastReported.first, lastReported.last)
 
                         while (true) {
