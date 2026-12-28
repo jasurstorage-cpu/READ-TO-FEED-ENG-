@@ -1,0 +1,23 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="12dp"
+    android:height="72dp"
+    android:viewportWidth="12"
+    android:viewportHeight="72">
+
+    <!-- Left matte cream half (#EAE1CE) -->
+    <path
+        android:fillColor="#FFEAE1CE"
+        android:pathData="M0,0 L6,0 L6,72 L0,72 Z" />
+
+    <!-- Right matte charcoal half (#1E1B18) -->
+    <path
+        android:fillColor="#FF1E1B18"
+        android:pathData="M6,0 L12,0 L12,72 L6,72 Z" />
+
+    <!-- Vertical dashed perforation line down exact center -->
+    <path
+        android:pathData="M6,2 L6,6 M6,9 L6,13 M6,16 L6,20 M6,23 L6,27 M6,30 L6,34 M6,37 L6,41 M6,44 L6,48 M6,51 L6,55 M6,58 L6,62 M6,65 L6,69"
+        android:strokeWidth="1.0"
+        android:strokeColor="#668C7F70"
+        android:strokeLineCap="butt" />
+</vector>

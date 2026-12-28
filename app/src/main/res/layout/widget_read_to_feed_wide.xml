@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_wide_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:baselineAligned="false"
+    android:orientation="horizontal">
+
+    <!-- Part A: Left Cream Ticket Stub -->
+    <FrameLayout
+        android:id="@+id/widget_wide_stub"
+        android:layout_width="84dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_widget_ticket_left">
+
+        <ImageView
+            android:id="@+id/widget_wide_bunny"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/widget_bunny_content_desc"
+            android:src="@drawable/ic_widget_bunny"
+            android:tint="#FF1E1B18" />
+
+        <FrameLayout
+            android:id="@+id/widget_wide_seal_box"
+            android:layout_width="20dp"
+            android:layout_height="28dp"
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="6dp"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_widget_ticket_seal">
+
+            <TextView
+                android:id="@+id/widget_wide_seal"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:lineSpacingMultiplier="0.9"
+                android:text="@string/widget_ticket_seal_text"
+                android:textColor="#FFA63D2F"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+        </FrameLayout>
+    </FrameLayout>
+
+    <!-- Part B: Perforated Notch Seam (fixed-aspect semicircular notches avoid oval distortion) -->
+    <LinearLayout
+        android:layout_width="12dp"
+        android:layout_height="match_parent"
+        android:background="@android:color/transparent"
+        android:orientation="vertical">
+
+        <ImageView
+            android:layout_width="12dp"
+            android:layout_height="6dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:src="@drawable/bg_widget_ticket_seam_top" />
+
+        <ImageView
+            android:id="@+id/widget_wide_seam"
+            android:layout_width="12dp"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:contentDescription="@null"
+            android:scaleType="fitXY"
+            android:src="@drawable/bg_widget_ticket_seam" />
+
+        <ImageView
+            android:layout_width="12dp"
+            android:layout_height="6dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:src="@drawable/bg_widget_ticket_seam_bottom" />
+    </LinearLayout>
+
+    <!-- Part C: Right Charcoal Ticket Body -->
+    <LinearLayout
+        android:id="@+id/widget_wide_body"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:background="@drawable/bg_widget_ticket_right"
+        android:orientation="vertical"
+        android:paddingStart="12dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="10dp">
+
+        <!-- Row 1: Editorial brand label & Stage -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_wide_header"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.06"
+                android:maxLines="1"
+                android:text="@string/widget_ticket_brand_header"
+                android:textAllCaps="true"
+                android:textColor="#FFC89D54"
+                android:textSize="9sp" />
+
+            <TextView
+                android:id="@+id/widget_wide_stage_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="STAGE 1"
+                android:textColor="#FFE8E0CC"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Thin gold-paper hairline divider -->
+        <ImageView
+            android:id="@+id/widget_wide_divider"
+            android:layout_width="match_parent"
+            android:layout_height="0.75dp"
+            android:layout_marginTop="3dp"
+            android:background="#26E8E0CC"
+            android:contentDescription="@null" />
+
+        <!-- Row 2: Flame + Streak count & Cream pill Read CTA -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/widget_wide_flame"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_widget_flame"
+                    android:tint="#FFC89D54" />
+
+                <TextView
+                    android:id="@+id/widget_wide_streak"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:ellipsize="end"
+                    android:fontFamily="serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="0 days"
+                    android:textColor="#FFE8E0CC"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/widget_wide_read_button"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_widget_ticket_read_btn"
+                android:clickable="true"
+                android:contentDescription="@string/widget_read_button_desc"
+                android:focusable="true"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="@string/widget_ticket_read_cta"
+                android:textColor="#FF1E1B18"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Row 3: Cookie progress + Ticket index & progress bar -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/widget_wide_progress_label"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="0 / 150 cookies"
+                    android:textColor="#FFB5AA99"
+                    android:textSize="9.5sp" />
+
+                <TextView
+                    android:id="@+id/widget_wide_ticket_index"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="STG 01 // 0"
+                    android:textColor="#FFA89E8E"
+                    android:textSize="8.5sp" />
+            </LinearLayout>
+
+            <ProgressBar
+                android:id="@+id/widget_wide_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="4dp"
+                android:layout_marginTop="4dp"
+                android:max="100"
+                android:progress="0"
+                android:progressDrawable="@drawable/progress_widget_ticket" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

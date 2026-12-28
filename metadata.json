@@ -1,0 +1,8 @@
+{
+  "name": "Read To Feed EN",
+  "description": "English-learning reading app for Russian-speaking learners (CEFR A2, B1, B2) with FSRS-7 flashcards, 10-format comprehension practice, and offline-first Room storage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
